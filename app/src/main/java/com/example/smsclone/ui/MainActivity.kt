@@ -1,0 +1,190 @@
+package com.example.smsclone.ui
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.provider.Telephony
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.smsclone.Graph
+import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.ui.compose.ComposeScreen
+import com.example.smsclone.ui.conversation.ConversationScreen
+import com.example.smsclone.ui.conversation.ConversationViewModel
+import com.example.smsclone.ui.design.DesignPreviewScreen
+import com.example.smsclone.ui.inbox.InboxScreen
+import com.example.smsclone.ui.inbox.InboxViewModel
+import com.example.smsclone.ui.theme.AppTheme
+import kotlinx.coroutines.launch
+
+data class AppState(val isDefaultSmsApp: Boolean = false, val notificationsEnabled: Boolean = true)
+
+sealed class NavRequest {
+    data class Thread(val family: String) : NavRequest()
+    data class Compose(val to: String, val body: String) : NavRequest()
+}
+
+class MainActivity : ComponentActivity() {
+
+    private var appState by mutableStateOf(AppState())
+    private var navRequest by mutableStateOf<NavRequest?>(null)
+    private var askedForRole = false
+
+    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { onStateMayHaveChanged() }
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onStateMayHaveChanged() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        Graph.init(this)
+        handleIntent(intent)
+        setContent {
+            AppTheme { AppNav() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        onStateMayHaveChanged()
+        if (!appState.isDefaultSmsApp && !askedForRole) {
+            askedForRole = true
+            requestDefaultRole()
+        }
+    }
+
+    private fun onStateMayHaveChanged() {
+        val isDefault = SmsStore.isDefaultSmsApp(this)
+        appState = AppState(
+            isDefaultSmsApp = isDefault,
+            notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled(),
+        )
+        if (isDefault) {
+            val wanted = buildList {
+                add(Manifest.permission.READ_SMS); add(Manifest.permission.RECEIVE_SMS); add(Manifest.permission.SEND_SMS)
+                add(Manifest.permission.READ_CONTACTS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+            }.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+            if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
+            Graph.scope.launch { Graph.ingest.fullSync() }
+        }
+    }
+
+    fun requestDefaultRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm.isRoleAvailable(RoleManager.ROLE_SMS) && !rm.isRoleHeld(RoleManager.ROLE_SMS)) {
+                roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_SMS))
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            roleLauncher.launch(
+                Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT).putExtra(Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, packageName),
+            )
+        }
+    }
+
+    private fun openNotificationSettings() {
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        when (intent.action) {
+            ACTION_OPEN_THREAD -> intent.getStringExtra(EXTRA_FAMILY)?.let { navRequest = NavRequest.Thread(it) }
+            Intent.ACTION_SENDTO, Intent.ACTION_VIEW, Intent.ACTION_SEND -> {
+                val data = intent.data
+                val to = data?.schemeSpecificPart?.substringBefore("?")?.replace(",", " ")?.trim().orEmpty()
+                val body = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                navRequest = NavRequest.Compose(to, body)
+            }
+        }
+    }
+
+    @Composable
+    private fun AppNav() {
+        val nav = rememberNavController()
+        val request = navRequest
+        LaunchedEffect(request) {
+            when (request) {
+                is NavRequest.Thread -> nav.navigate("conversation/${Uri.encode(request.family)}")
+                is NavRequest.Compose -> {
+                    if (request.to.isNotBlank() && request.body.isBlank()) {
+                        nav.navigate("conversation/${Uri.encode(SenderNormalizer.normalize(SenderNormalizer.e164(request.to)).family)}")
+                    } else {
+                        nav.navigate("compose?to=${Uri.encode(request.to)}&body=${Uri.encode(request.body)}")
+                    }
+                }
+                null -> Unit
+            }
+            navRequest = null
+        }
+        NavHost(navController = nav, startDestination = "inbox") {
+            composable("inbox") {
+                val vm: InboxViewModel = viewModel()
+                InboxScreen(
+                    vm = vm,
+                    appState = appState,
+                    onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") },
+                    onCompose = { nav.navigate("compose?to=&body=") },
+                    onOpenDesign = { nav.navigate("design") },
+                    onRequestDefault = { requestDefaultRole() },
+                    onOpenNotificationSettings = { openNotificationSettings() },
+                )
+            }
+            composable(
+                "conversation/{family}",
+                arguments = listOf(navArgument("family") { type = NavType.StringType }),
+            ) { entry ->
+                val family = Uri.decode(entry.arguments?.getString("family").orEmpty())
+                val vm: ConversationViewModel = viewModel(key = "conv-$family", factory = ConversationViewModel.Factory(family))
+                ConversationScreen(vm = vm, onBack = { nav.popBackStack() })
+            }
+            composable(
+                "compose?to={to}&body={body}",
+                arguments = listOf(
+                    navArgument("to") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("body") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { entry ->
+                ComposeScreen(
+                    initialTo = Uri.decode(entry.arguments?.getString("to").orEmpty()),
+                    initialBody = Uri.decode(entry.arguments?.getString("body").orEmpty()),
+                    onBack = { nav.popBackStack() },
+                    onSent = { family ->
+                        nav.navigate("conversation/${Uri.encode(family)}") { popUpTo("inbox") }
+                    },
+                )
+            }
+            composable("design") { DesignPreviewScreen(onBack = { nav.popBackStack() }) }
+        }
+    }
+
+    companion object {
+        const val ACTION_OPEN_THREAD = "com.example.smsclone.OPEN_THREAD"
+        const val EXTRA_FAMILY = "family"
+    }
+}

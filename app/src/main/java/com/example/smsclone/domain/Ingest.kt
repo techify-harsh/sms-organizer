@@ -1,0 +1,130 @@
+package com.example.smsclone.domain
+
+import android.content.Context
+import android.provider.Telephony.Sms
+import com.example.smsclone.data.db.AppDatabase
+import com.example.smsclone.data.db.Category
+import com.example.smsclone.data.db.CategorySource
+import com.example.smsclone.data.db.MessageFts
+import com.example.smsclone.data.db.MessageMeta
+import com.example.smsclone.data.db.SenderRule
+import com.example.smsclone.data.db.ThreadMeta
+import com.example.smsclone.data.sms.ProviderSms
+import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.data.sms.SmsStore
+import java.security.MessageDigest
+
+/** Turns one provider row into Room rows: thread, message meta, FTS mirror. Idempotent per sms id. */
+class Ingest(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val store: SmsStore,
+    private val contacts: ContactResolver,
+) {
+    data class Result(val thread: ThreadMeta, val message: MessageMeta, val sms: ProviderSms, val isNew: Boolean)
+
+    suspend fun ingest(smsId: Long): Result? {
+        val sms = store.get(smsId) ?: return null
+        return ingest(sms)
+    }
+
+    suspend fun ingest(sms: ProviderSms, rulesCache: List<SenderRule>? = null): Result? {
+        seedBuiltinRules()
+        val rules = rulesCache ?: db.rules().all()
+        val sender = SenderNormalizer.normalize(sms.address)
+        val now = System.currentTimeMillis()
+        val existing = db.threads().get(sms.threadId)
+
+        val decision = if (existing != null && existing.categorySource == CategorySource.USER) {
+            Classifier.Decision(existing.category, CategorySource.USER)
+        } else if (existing != null && !sms.incoming) {
+            Classifier.Decision(existing.category, existing.categorySource)
+        } else {
+            Classifier.classify(sender, sms.address, sms.body, rules)
+        }
+
+        val otp = if (sms.incoming) Otp.find(sms.body) else null
+        val meta = MessageMeta(
+            smsId = sms.id,
+            threadId = sms.threadId,
+            address = sms.address,
+            receivedAt = sms.date,
+            direction = if (sms.incoming) "in" else "out",
+            isOtp = otp != null,
+            otpCode = otp,
+            bodyHash = hash(sms.body),
+            createdAt = now,
+        )
+        val inserted = db.messages().insertIgnore(meta) != -1L
+        if (inserted) db.messages().insertFts(MessageFts(sms.id, sms.body))
+
+        val displayName = if (sender.isPhone) {
+            contacts.lookupName(sender.family) ?: SenderNormalizer.displayPhone(sender.family)
+        } else sender.family
+
+        val thread = ThreadMeta(
+            threadId = sms.threadId,
+            senderFamily = sender.family,
+            displayName = displayName,
+            address = sms.address,
+            category = decision.category,
+            categorySource = decision.source,
+            pinned = existing?.pinned ?: false,
+            muted = existing?.muted ?: false,
+            blocked = existing?.blocked ?: false,
+            archived = existing?.archived ?: false,
+            lastMessageAt = maxOf(existing?.lastMessageAt ?: 0L, sms.date),
+            unreadCount = (existing?.unreadCount ?: 0) + if (inserted && sms.incoming && !sms.read) 1 else 0,
+            snippet = if (sms.date >= (existing?.lastMessageAt ?: 0L)) sms.body.take(160) else existing?.snippet ?: sms.body.take(160),
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now,
+        )
+        db.threads().upsert(thread)
+        return Result(thread, meta, sms, inserted)
+    }
+
+    /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */
+    suspend fun fullSync() {
+        seedBuiltinRules()
+        val known = db.messages().allIds().toHashSet()
+        val rules = db.rules().all()
+        val all = store.all()
+        for (sms in all) {
+            if (sms.id in known) continue
+            ingest(sms, rules)
+        }
+        val unread = store.unreadCountsByThread()
+        val now = System.currentTimeMillis()
+        val threadIds = all.map { it.threadId }.distinct()
+        for (t in db.threads().all()) {
+            val c = unread[t.threadId] ?: 0
+            if (c != t.unreadCount) db.threads().setUnread(t.threadId, c, now)
+        }
+        if (threadIds.isNotEmpty()) db.threads().deleteNotIn(threadIds)
+    }
+
+    suspend fun markFamilyRead(family: String) {
+        val threads = db.threads().byFamily(family)
+        store.markThreadsRead(threads.map { it.threadId })
+        db.threads().markFamilyRead(family, System.currentTimeMillis())
+    }
+
+    private suspend fun seedBuiltinRules() {
+        if (db.rules().count() > 0) return
+        val now = System.currentTimeMillis()
+        db.rules().insertAll(
+            listOf("reply stop", "unsubscribe", "% off", "use code", "shop now", "flat ", "cashback").map {
+                SenderRule(pattern = it, matchType = "keyword", category = Category.PROMOTIONS, createdBy = "builtin", createdAt = now)
+            },
+        )
+    }
+
+    private fun hash(s: String): String {
+        val d = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+        return d.joinToString("") { "%02x".format(it) }.take(16)
+    }
+
+    companion object {
+        fun isIncomingType(type: Int) = type == Sms.MESSAGE_TYPE_INBOX
+    }
+}

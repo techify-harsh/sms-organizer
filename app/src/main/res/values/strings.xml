@@ -1,0 +1,56 @@
+<resources>
+    <string name="app_name">Inbox Clone</string>
+
+    <string name="title_messages">Messages</string>
+    <string name="title_reminders">Reminders</string>
+    <string name="title_new_message">New message</string>
+    <string name="title_design_preview">Design preview</string>
+
+    <string name="tab_personal">People</string>
+    <string name="tab_transactions">Updates</string>
+    <string name="tab_promotions">Offers</string>
+    <string name="tab_starred">Starred</string>
+
+    <string name="empty_personal">Nothing from people yet. Messages from contacts and numbers land here.</string>
+    <string name="empty_transactions">No updates yet. Bank alerts, OTPs, bills and bookings will collect here.</string>
+    <string name="empty_promotions">No offers yet. Promotional messages are kept here, out of your way.</string>
+    <string name="empty_starred">Star a message to keep it handy. Long-press any message and tap the star.</string>
+    <string name="empty_reminders">No reminders yet. Bills, deliveries and bookings found in your messages will appear here.</string>
+    <string name="empty_conversation">Say hello. Messages you send and receive will show up here.</string>
+
+    <string name="action_search">Search messages</string>
+    <string name="action_more">More</string>
+    <string name="action_back">Back</string>
+    <string name="action_new_message">New message</string>
+    <string name="action_send">Send</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_mark_read">Mark read</string>
+    <string name="action_copy_code">Copy code</string>
+    <string name="action_call">Call</string>
+    <string name="action_set_default">Make this your SMS app</string>
+    <string name="action_fix">Fix</string>
+
+    <string name="hint_message">Write a message</string>
+    <string name="hint_recipient">Name or number</string>
+    <string name="label_to">To</string>
+
+    <string name="banner_not_default">This app is not your SMS app, so new messages will not arrive here.</string>
+    <string name="banner_notifications_off">Notifications are turned off. You will miss new messages and codes.</string>
+
+    <string name="status_sending">Sending…</string>
+    <string name="status_failed">Not sent. Tap to retry.</string>
+    <string name="code_copied">Code copied</string>
+    <string name="unread_count">%1$d unread</string>
+
+    <string name="channel_personal">People</string>
+    <string name="channel_personal_desc">Messages from contacts and phone numbers</string>
+    <string name="channel_transactions">Updates</string>
+    <string name="channel_transactions_desc">Bank alerts, one-time codes, bills and bookings</string>
+    <string name="channel_promotions">Offers</string>
+    <string name="channel_promotions_desc">Promotional messages, shown quietly</string>
+
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
+    <string name="menu_design_preview">Design preview</string>
+    <string name="menu_mark_all_read">Mark all as read</string>
+</resources>
