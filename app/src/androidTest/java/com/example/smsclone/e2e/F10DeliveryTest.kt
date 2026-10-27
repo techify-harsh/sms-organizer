@@ -48,8 +48,9 @@ class F10DeliveryTest {
         val id = sentRow(number, "Landed, all good")
         h.openThread(SenderNormalizer.displayPhone(number))
         h.waitForText("Landed, all good")
+        h.waitForText("Ping me when you land")
         assertNull(meta(id)?.delivery)
-        assertTrue("no Delivered before the report", rule.onAllNodes(androidx.compose.ui.test.hasText("Delivered", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue("no Delivered stamp before the report", rule.onAllNodes(androidx.compose.ui.test.hasText("Delivered ·", substring = true)).fetchSemanticsNodes().isEmpty())
 
         // A part that is not the last one changes nothing; the last part's report marks the message.
         assertNull(runBlocking { SmsDeliveredReceiver.handle(id, Activity.RESULT_OK, null, null, lastPart = false) })
@@ -57,7 +58,7 @@ class F10DeliveryTest {
 
         assertEquals(DeliveryStatus.DELIVERED, meta(id)?.delivery)
         assertEquals(Sms.STATUS_COMPLETE, Graph.store.get(id)?.status)
-        h.waitForText("Delivered", substring = true)
+        h.waitForText("Delivered ·", substring = true)
         h.screenshot("F10-H4-delivered")
     }
 

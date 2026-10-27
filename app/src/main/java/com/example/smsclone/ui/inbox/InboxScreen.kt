@@ -240,7 +240,11 @@ fun InboxScreen(
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             val firstKey = rows.firstOrNull()?.family
             androidx.compose.runtime.LaunchedEffect(firstKey) {
-                if (firstKey != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+                if (firstKey == null) return@LaunchedEffect
+                // Wait one frame so the list has re-anchored on the new data; checked earlier, the old first row
+                // still reads as index 0 and the new one stays above the fold.
+                androidx.compose.runtime.withFrameNanos { }
+                if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
             }
             if (rows.isEmpty()) {
                 EmptyState(stringResource(emptyText), Modifier.fillMaxSize().then(tabSwipe))
