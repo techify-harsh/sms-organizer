@@ -42,6 +42,17 @@ import com.example.smsclone.ui.settings.AboutScreen
 import com.example.smsclone.ui.settings.NotificationSettingsScreen
 import com.example.smsclone.ui.settings.NotificationSettingsViewModel
 import com.example.smsclone.ui.settings.SettingsScreen
+import com.example.smsclone.ui.settings.PrefsViewModel
+import com.example.smsclone.ui.settings.GeneralSettingsScreen
+import com.example.smsclone.ui.settings.MessageRulesScreen
+import com.example.smsclone.ui.settings.SwipeSettingsScreen
+import com.example.smsclone.ui.settings.BackupScreen
+import com.example.smsclone.ui.settings.FirstRunRestoreScreen
+import com.example.smsclone.ui.reminders.NewReminderScreen
+import com.example.smsclone.ui.conversation.QuickRepliesScreen
+import com.example.smsclone.ui.conversation.QuickRepliesViewModel
+import com.example.smsclone.data.settings.FontSize
+import androidx.compose.runtime.collectAsState
 import com.example.smsclone.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -68,7 +79,11 @@ class MainActivity : ComponentActivity() {
         Graph.init(this)
         handleIntent(intent)
         setContent {
-            AppTheme { AppNav() }
+            // null until DataStore has answered, so first-run logic never acts on the placeholder defaults.
+            val loaded by Graph.settings.prefs.collectAsState(initial = null)
+            val prefs = loaded ?: com.example.smsclone.data.settings.Settings.Prefs()
+            val scale = when (prefs.fontSize) { FontSize.SMALL -> 0.9f; FontSize.LARGE -> 1.15f; else -> 1f }
+            AppTheme(theme = prefs.theme, useSystemTheme = prefs.useSystemTheme, fontScale = scale) { AppNav(loaded?.firstRunDone) }
         }
     }
 
@@ -136,9 +151,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AppNav() {
+    private fun AppNav(firstRunDone: Boolean?) {
         val nav = rememberNavController()
         val request = navRequest
+        var firstRunShown by androidx.compose.runtime.remember { mutableStateOf(false) }
+        LaunchedEffect(firstRunDone, appState.isDefaultSmsApp) {
+            if (firstRunDone == false && appState.isDefaultSmsApp && !firstRunShown) { firstRunShown = true; nav.navigate("firstrun") }
+        }
         LaunchedEffect(request) {
             when (request) {
                 is NavRequest.Thread -> nav.navigate("conversation/${Uri.encode(request.family)}")
@@ -164,6 +183,7 @@ class MainActivity : ComponentActivity() {
                     vm = vm,
                     appState = appState,
                     startOnReminders = entry.arguments?.getString("tab") == "reminders",
+                    onNewReminder = { nav.navigate("reminders/new?smsId=-1&family=") },
                     onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") },
                     onCompose = { nav.navigate("compose?to=&body=") },
                     onOpenSearch = { nav.navigate("search") },
@@ -185,7 +205,9 @@ class MainActivity : ComponentActivity() {
                 SearchScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") })
             }
             composable("settings") {
+                val pvm: PrefsViewModel = viewModel()
                 SettingsScreen(
+                    vm = pvm,
                     appState = appState,
                     onBack = { nav.popBackStack() },
                     onRequestDefault = { requestDefaultRole() },
@@ -193,8 +215,27 @@ class MainActivity : ComponentActivity() {
                     onOpenArchive = { nav.navigate("list/archive") },
                     onOpenBlocked = { nav.navigate("list/blocked") },
                     onOpenAbout = { nav.navigate("about") },
+                    onOpenGeneral = { nav.navigate("settings/general") },
+                    onOpenBackup = { nav.navigate("settings/backup") },
+                    onOpenRules = { nav.navigate("settings/rules") },
+                    onOpenSwipe = { nav.navigate("settings/swipe") },
+                    onOpenQuickReplies = { nav.navigate("settings/quick-replies") },
                 )
             }
+            composable("settings/general") { val pvm: PrefsViewModel = viewModel(); GeneralSettingsScreen(pvm, onBack = { nav.popBackStack() }) }
+            composable("settings/rules") { val pvm: PrefsViewModel = viewModel(); MessageRulesScreen(pvm, onBack = { nav.popBackStack() }) }
+            composable("settings/swipe") { val pvm: PrefsViewModel = viewModel(); SwipeSettingsScreen(pvm, onBack = { nav.popBackStack() }) }
+            composable("settings/backup") { val pvm: PrefsViewModel = viewModel(); BackupScreen(pvm, onBack = { nav.popBackStack() }) }
+            composable("settings/quick-replies") { val qvm: QuickRepliesViewModel = viewModel(); QuickRepliesScreen(qvm, onBack = { nav.popBackStack() }) }
+            composable(
+                "reminders/new?smsId={smsId}&family={family}",
+                arguments = listOf(navArgument("smsId") { type = NavType.LongType; defaultValue = -1L }, navArgument("family") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
+                val smsId = entry.arguments?.getLong("smsId")?.takeIf { it >= 0 }
+                val fam = Uri.decode(entry.arguments?.getString("family").orEmpty()).ifBlank { null }
+                NewReminderScreen(initialSmsId = smsId, initialFamily = fam, onBack = { nav.popBackStack() })
+            }
+            composable("firstrun") { FirstRunRestoreScreen(onDone = { nav.popBackStack() }) }
             composable("settings/notifications") {
                 val vm: NotificationSettingsViewModel = viewModel()
                 NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() })
@@ -206,7 +247,11 @@ class MainActivity : ComponentActivity() {
             ) { entry ->
                 val family = Uri.decode(entry.arguments?.getString("family").orEmpty())
                 val vm: ConversationViewModel = viewModel(key = "conv-$family", factory = ConversationViewModel.Factory(family))
-                ConversationScreen(vm = vm, onBack = { nav.popBackStack() })
+                ConversationScreen(
+                    vm = vm, onBack = { nav.popBackStack() },
+                    onOpenQuickReplies = { nav.navigate("settings/quick-replies") },
+                    onNewReminder = { smsId, fam -> nav.navigate("reminders/new?smsId=$smsId&family=${Uri.encode(fam)}") },
+                )
             }
             composable(
                 "compose?to={to}&body={body}",

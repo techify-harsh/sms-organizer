@@ -11,7 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import com.example.smsclone.data.settings.SwipeAction
+import com.example.smsclone.ui.settings.swipeLabel
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
@@ -64,6 +73,7 @@ fun InboxScreen(
     vm: InboxViewModel,
     appState: AppState,
     startOnReminders: Boolean = false,
+    onNewReminder: () -> Unit = {},
     onOpenThread: (String) -> Unit,
     onCompose: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -81,9 +91,12 @@ fun InboxScreen(
     val unread by vm.unreadByCategory.collectAsStateWithLifecycle()
     val unreadOnly by vm.unreadOnly.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
+    var swipeMoveFamily by remember { mutableStateOf<String?>(null) }
+    var swipeDeleteFamily by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var selMenuOpen by remember { mutableStateOf(false) }
-    var bottomTab by remember { mutableStateOf(if (startOnReminders) 1 else 0) }
+    var bottomTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (startOnReminders) 1 else 0) }
     var moveSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -105,6 +118,10 @@ fun InboxScreen(
             if (bottomTab == 0 && !selecting) {
                 FloatingActionButton(onClick = onCompose, containerColor = c.accent, contentColor = c.onAccent) {
                     Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.action_new_message))
+                }
+            } else if (bottomTab == 1) {
+                FloatingActionButton(onClick = onNewReminder, containerColor = c.accent, contentColor = c.onAccent) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.reminders_fab))
                 }
             }
         },
@@ -203,24 +220,56 @@ fun InboxScreen(
                 category == Category.TRANSACTIONS -> R.string.empty_transactions
                 else -> R.string.empty_promotions
             }
+            // S11: either the whole list swipes between tabs, or each row swipes for an action.
+            val tabOrder = listOf(Category.PERSONAL, Category.TRANSACTIONS, Category.PROMOTIONS, TAB_STARRED)
+            val threshold = with(LocalDensity.current) { 96.dp.toPx() }
+            val tabSwipe = if (prefs.changeTabsOnSwipe && !selecting) Modifier.pointerInput(category) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = {
+                        val i = tabOrder.indexOf(category)
+                        if (total < -threshold && i < tabOrder.lastIndex) vm.select(tabOrder[i + 1])
+                        if (total > threshold && i > 0) vm.select(tabOrder[i - 1])
+                    },
+                    onHorizontalDrag = { _, dx -> total += dx },
+                )
+            } else Modifier
             if (rows.isEmpty()) {
-                EmptyState(stringResource(emptyText), Modifier.fillMaxSize())
+                EmptyState(stringResource(emptyText), Modifier.fillMaxSize().then(tabSwipe))
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().then(tabSwipe)) {
                     items(rows, key = { it.family }) { row ->
-                        SelectableThreadRow(
-                            name = row.displayName,
-                            family = row.family,
-                            snippet = row.snippet,
-                            stamp = TimeText.rowStamp(row.lastMessageAt),
-                            unread = row.unread,
-                            pinned = row.pinned,
-                            muted = row.muted,
-                            selected = row.family in selected,
-                            selectionMode = selecting,
-                            onClick = { if (selecting) vm.toggle(row.family) else onOpenThread(row.family) },
-                            onLongClick = { vm.toggle(row.family) },
-                        )
+                        val rowContent: @Composable () -> Unit = {
+                            SelectableThreadRow(
+                                name = row.displayName,
+                                family = row.family,
+                                snippet = row.snippet,
+                                stamp = TimeText.rowStamp(row.lastMessageAt),
+                                unread = row.unread,
+                                pinned = row.pinned,
+                                muted = row.muted,
+                                selected = row.family in selected,
+                                selectionMode = selecting,
+                                onClick = { if (selecting) vm.toggle(row.family) else onOpenThread(row.family) },
+                                onLongClick = { vm.toggle(row.family) },
+                            )
+                        }
+                        if (prefs.changeTabsOnSwipe || selecting) {
+                            rowContent()
+                        } else {
+                            SwipeRow(
+                                leftAction = prefs.swipeLeft, rightAction = prefs.swipeRight,
+                                onAction = { action ->
+                                    when (action) {
+                                        SwipeAction.MOVE_TO -> swipeMoveFamily = row.family
+                                        SwipeAction.DELETE -> swipeDeleteFamily = row.family
+                                        else -> vm.swipe(row.family, action)
+                                    }
+                                },
+                                content = rowContent,
+                            )
+                        }
                     }
                     item { Box(Modifier.fillMaxWidth().padding(bottom = 88.dp)) }
                 }
@@ -228,6 +277,17 @@ fun InboxScreen(
         }
     }
 
+    swipeMoveFamily?.let { family ->
+        MoveToSheet(count = 1, currentCategory = category, onDismiss = { swipeMoveFamily = null }, onMove = { cat, future -> swipeMoveFamily = null; vm.moveFamily(family, cat, future) })
+    }
+    swipeDeleteFamily?.let { family ->
+        ConfirmDialog(
+            text = stringResource(R.string.confirm_delete_threads).format(1),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = { swipeDeleteFamily = null; vm.deleteFamily(family) },
+            onDismiss = { swipeDeleteFamily = null },
+        )
+    }
     if (moveSheet) {
         MoveToSheet(
             count = selected.size,
@@ -263,5 +323,37 @@ fun ConfirmDialog(text: String, confirmLabel: String, onConfirm: () -> Unit, onD
         text = { Text(text, style = AppType.base, color = c.text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = c.danger, style = AppType.base) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = c.accent, style = AppType.base) } },
+    )
+}
+
+
+/** A row that reveals the configured action label behind it and snaps back after firing it. */
+@Composable
+private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String) -> Unit, content: @Composable () -> Unit) {
+    val c = AppTheme.colors
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.EndToStart -> if (leftAction != SwipeAction.NONE) onAction(leftAction)
+                SwipeToDismissBoxValue.StartToEnd -> if (rightAction != SwipeAction.NONE) onAction(rightAction)
+                else -> Unit
+            }
+            false
+        },
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = rightAction != SwipeAction.NONE,
+        enableDismissFromEndToStart = leftAction != SwipeAction.NONE,
+        backgroundContent = {
+            val toLeft = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
+            val label = swipeLabel(if (toLeft) leftAction else rightAction)
+            Box(
+                Modifier.fillMaxSize().background(c.surfaceTint).padding(horizontal = androidx.compose.ui.unit.Dp(24f)),
+                contentAlignment = if (toLeft) androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.CenterStart,
+            ) { Text(label, style = AppType.base, color = c.accent) }
+        },
+        // The row must be opaque, or the action label behind it shows through at rest.
+        content = { Box(Modifier.fillMaxWidth().background(c.bg)) { content() } },
     )
 }

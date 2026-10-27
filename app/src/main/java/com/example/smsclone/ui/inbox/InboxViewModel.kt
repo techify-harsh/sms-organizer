@@ -6,6 +6,9 @@ import com.example.smsclone.Graph
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.db.MessageHit
 import com.example.smsclone.data.db.ThreadMeta
+import com.example.smsclone.data.settings.DefaultFolder
+import com.example.smsclone.data.settings.Settings
+import com.example.smsclone.data.settings.SwipeAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +40,17 @@ class InboxViewModel : ViewModel() {
 
     val category = MutableStateFlow(Category.PERSONAL)
     val unreadOnly: StateFlow<Boolean> = Graph.settings.unreadOnly.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val prefs: StateFlow<Settings.Prefs> = Graph.settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, Settings.Prefs())
+    private var userPicked = false
+
+    init {
+        // S26 "Open on": the last used tab or a fixed one, read once at start.
+        viewModelScope.launch(Dispatchers.IO) {
+            val p = Graph.settings.prefsNow()
+            val start = if (p.defaultFolder == DefaultFolder.LAST) p.lastFolder else p.defaultFolder
+            if (!userPicked && start in Category.ALL) category.value = start
+        }
+    }
     val selected = MutableStateFlow<Set<String>>(emptySet())
 
     private val allRows: StateFlow<List<ThreadRowUi>> = category
@@ -55,7 +69,24 @@ class InboxViewModel : ViewModel() {
         .map { list -> list.associate { it.category to it.unread } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    fun select(cat: String) { category.value = cat; clearSelection() }
+    fun select(cat: String) {
+        userPicked = true; category.value = cat; clearSelection()
+        if (cat in Category.ALL) io { Graph.settings.setLastFolder(cat) }
+    }
+
+    /** S11: swipe on a row. Move-to is handled by the screen (it needs the sheet). Returns true when it did something. */
+    fun swipe(family: String, action: String): Boolean {
+        when (action) {
+            SwipeAction.MARK_READ -> io { actions.markRead(listOf(family)) }
+            SwipeAction.MARK_UNREAD -> io { actions.markUnread(listOf(family)) }
+            SwipeAction.ARCHIVE -> io { actions.archive(listOf(family), true) }
+            else -> return false
+        }
+        return true
+    }
+
+    fun deleteFamily(family: String) = io { actions.delete(listOf(family)) }
+    fun moveFamily(family: String, category: String, moveFuture: Boolean) = io { actions.move(listOf(family), category, moveFuture) }
 
     fun setUnreadOnly(on: Boolean) = io { Graph.settings.setUnreadOnly(on) }
 
