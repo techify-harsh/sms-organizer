@@ -296,4 +296,19 @@
     <string name="banner_promo_suggestion">%1$d messages from this number read like offers. Move the chat to Offers?</string>
     <string name="action_move_to_offers">Move to Offers</string>
     <string name="action_keep_in_people">Keep in People</string>
+    <string name="action_why_here">Why is this message here?</string>
+    <string name="action_got_it">Got it</string>
+    <string name="why_title">Why it’s in %1$s</string>
+    <string name="why_header_p">The sender ID ends in -P, which TRAI reserves for promotions. Anything with that ending goes to Offers.</string>
+    <string name="why_header_s">The sender ID ends in -S, which TRAI uses for service messages such as alerts and account updates, so it goes to Updates.</string>
+    <string name="why_header_t">The sender ID ends in -T, which TRAI uses for transactional messages such as bank alerts and OTPs, so it goes to Updates.</string>
+    <string name="why_header_g">The sender ID ends in -G, which TRAI uses for government senders, so it goes to Updates.</string>
+    <string name="why_keyword_promo">The message says “%1$s”, which usually means an offer, so it went to Offers.</string>
+    <string name="why_keyword_transaction">It has some offer wording, but it also mentions “%1$s” with an amount or a code, which looks like a real transaction, so it stayed in Updates.</string>
+    <string name="why_keyword_unknown">The words in the message put it in %1$s.</string>
+    <string name="why_user">You moved this chat here on %1$s. New messages from this sender follow your choice.</string>
+    <string name="why_user_undated">You moved this chat here. New messages from this sender follow your choice.</string>
+    <string name="why_default_phone">It came from a phone number. Chats with people stay in People unless you move them.</string>
+    <string name="why_default_business">It came from a business sender ID with no promotion ending and no offer wording, so it went to Updates.</string>
+    <string name="why_default_other">This is where messages from this sender land unless you move them.</string>
 </resources>

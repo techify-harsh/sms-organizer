@@ -53,7 +53,7 @@ class Backup(
         for (t in db.threads().all().groupBy { it.senderFamily }.values.map { g -> g.maxBy { it.updatedAt } }) {
             if (!t.pinned && !t.muted && !t.blocked && !t.archived && t.categorySource != "user") continue
             threads.put(JSONObject().apply {
-                put("family", t.senderFamily); put("category", t.category); put("categorySource", t.categorySource)
+                put("family", t.senderFamily); put("category", t.category); put("categorySource", t.categorySource); put("categoryReason", t.categoryReason)
                 put("pinned", t.pinned); put("muted", t.muted); put("blocked", t.blocked); put("archived", t.archived)
             })
         }
@@ -135,7 +135,7 @@ class Backup(
             val t = threads.getJSONObject(i)
             val family = t.optString("family"); if (family.isBlank()) continue
             val fams = listOf(family)
-            if (t.optString("categorySource") == "user") db.threads().setCategory(fams, t.optString("category", "personal"), "user", now)
+            if (t.optString("categorySource") == "user") db.threads().setCategory(fams, t.optString("category", "personal"), "user", t.optString("categoryReason").ifBlank { now.toString() }, now)
             if (t.optBoolean("pinned")) db.threads().setPinned(fams, true, now)
             if (t.optBoolean("muted")) db.threads().setMuted(fams, true, now)
             if (t.optBoolean("blocked")) db.threads().setBlocked(fams, true, now)

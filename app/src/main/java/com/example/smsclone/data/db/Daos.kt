@@ -66,8 +66,8 @@ interface ThreadDao {
     @Query("update threads_meta set archived = :on, updatedAt = :now where senderFamily in (:families)")
     suspend fun setArchived(families: List<String>, on: Boolean, now: Long)
 
-    @Query("update threads_meta set category = :category, categorySource = :source, updatedAt = :now where senderFamily in (:families)")
-    suspend fun setCategory(families: List<String>, category: String, source: String, now: Long)
+    @Query("update threads_meta set category = :category, categorySource = :source, categoryReason = :reason, updatedAt = :now where senderFamily in (:families)")
+    suspend fun setCategory(families: List<String>, category: String, source: String, reason: String?, now: Long)
 
     @Query("update threads_meta set snippet = :snippet, lastMessageAt = :at, updatedAt = :now where threadId = :threadId")
     suspend fun setSnippet(threadId: Long, snippet: String, at: Long, now: Long)

@@ -34,6 +34,8 @@ data class ThreadMeta(
     val address: String,
     val category: String,
     val categorySource: String,
+    /** What decided it, for "Why is this message here?": the TRAI suffix for header, the matched phrase for keyword, the move time (epoch ms) for user. */
+    val categoryReason: String? = null,
     val pinned: Boolean = false,
     val muted: Boolean = false,
     val blocked: Boolean = false,

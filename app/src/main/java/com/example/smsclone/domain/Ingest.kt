@@ -39,9 +39,9 @@ class Ingest(
         val existing = db.threads().get(sms.threadId)
 
         val decision = if (existing != null && existing.categorySource == CategorySource.USER) {
-            Classifier.Decision(existing.category, CategorySource.USER)
+            Classifier.Decision(existing.category, CategorySource.USER, existing.categoryReason)
         } else if (existing != null && !sms.incoming) {
-            Classifier.Decision(existing.category, existing.categorySource)
+            Classifier.Decision(existing.category, existing.categorySource, existing.categoryReason)
         } else {
             Classifier.classify(sender, sms.address, sms.body, rules)
         }
@@ -73,6 +73,7 @@ class Ingest(
             address = sms.address,
             category = decision.category,
             categorySource = decision.source,
+            categoryReason = decision.reason,
             pinned = existing?.pinned ?: false,
             muted = existing?.muted ?: false,
             blocked = existing?.blocked ?: false,

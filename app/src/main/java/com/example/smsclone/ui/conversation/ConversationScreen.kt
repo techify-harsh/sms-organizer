@@ -75,6 +75,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
     var confirmDeleteChat by remember { mutableStateOf(false) }
     var confirmDeleteMessages by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
+    var whyHere by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val selecting = selected.isNotEmpty()
 
@@ -117,6 +118,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
                             HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_move_to)) }, onClick = { menuOpen = false; moveSheet = true })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.action_why_here)) }, onClick = { menuOpen = false; whyHere = true })
                                 DropdownMenuItem(text = { Text(stringResource(if (ui.pinned) R.string.action_unpin else R.string.action_pin)) }, onClick = { menuOpen = false; vm.togglePin() })
                                 DropdownMenuItem(text = { Text(stringResource(if (ui.muted) R.string.action_unmute else R.string.action_mute)) }, onClick = { menuOpen = false; vm.toggleMute() })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_select_messages)) }, onClick = { menuOpen = false; vm.selectAll() })
@@ -238,6 +240,13 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
         )
     }
 
+    if (whyHere) {
+        WhyHereDialog(
+            category = ui.category, source = ui.categorySource, reason = ui.categoryReason,
+            onMove = { whyHere = false; moveSheet = true },
+            onDismiss = { whyHere = false },
+        )
+    }
     if (moveSheet) {
         MoveToSheet(count = 1, currentCategory = ui.category.ifBlank { null }, onDismiss = { moveSheet = false }) { cat, future ->
             moveSheet = false; vm.move(cat, future)

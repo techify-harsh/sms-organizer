@@ -15,7 +15,8 @@ object Classifier {
     /** A phone number whose incoming messages read like offers this many times gets the "Move to Offers" banner. */
     const val PROMO_SUGGEST_THRESHOLD = 3
 
-    data class Decision(val category: String, val source: String)
+    /** [reason] is what "Why is this message here?" quotes: the header suffix, the matched phrase, or a user rule's time. */
+    data class Decision(val category: String, val source: String, val reason: String? = null)
 
     private val promoKeywords = listOf(
         "% off", "%off", "offer", "sale", "cashback", "t&c", "tnc", "reply stop", "unsubscribe",
@@ -35,25 +36,25 @@ object Classifier {
         val addr = address.uppercase()
 
         rules.filter { it.createdBy == "user" }.firstOrNull { it.matches(sender, addr, lower) }?.let {
-            return Decision(it.category, CategorySource.USER)
+            return Decision(it.category, CategorySource.USER, it.createdAt.toString())
         }
 
-        when (sender.headerSuffix) {
-            'P' -> return Decision(Category.PROMOTIONS, CategorySource.HEADER)
-            'S', 'T', 'G' -> return Decision(Category.TRANSACTIONS, CategorySource.HEADER)
+        when (val suffix = sender.headerSuffix) {
+            'P' -> return Decision(Category.PROMOTIONS, CategorySource.HEADER, "P")
+            'S', 'T', 'G' -> return Decision(Category.TRANSACTIONS, CategorySource.HEADER, suffix.toString())
         }
 
         if (sender.isPhone) return Decision(Category.PERSONAL, CategorySource.DEFAULT)
 
         rules.filter { it.createdBy == "builtin" }.firstOrNull { it.matches(sender, addr, lower) }?.let {
             if (it.category == Category.PROMOTIONS && looksTransactional(body)) {
-                return Decision(Category.TRANSACTIONS, CategorySource.KEYWORD)
+                return Decision(Category.TRANSACTIONS, CategorySource.KEYWORD, transactionalWord(body))
             }
-            return Decision(it.category, CategorySource.KEYWORD)
+            return Decision(it.category, CategorySource.KEYWORD, it.pattern.trim())
         }
 
         return if (looksPromotional(body)) {
-            Decision(Category.PROMOTIONS, CategorySource.KEYWORD)
+            Decision(Category.PROMOTIONS, CategorySource.KEYWORD, promoKeywords.first { lower.contains(it) }.trim())
         } else {
             Decision(Category.TRANSACTIONS, CategorySource.DEFAULT)
         }
@@ -74,6 +75,9 @@ object Classifier {
         val hits = incomingBodies.count { looksPromotional(it) }
         return if (hits >= PROMO_SUGGEST_THRESHOLD) hits else 0
     }
+
+    /** The word that pinned an offer-looking message to Updates ("debited", "OTP"), as the user wrote it. */
+    fun transactionalWord(body: String): String? = transactionalSignals.find(body)?.value
 
     fun looksTransactional(body: String): Boolean =
         transactionalSignals.containsMatchIn(body) && (amount.containsMatchIn(body) || Otp.find(body) != null)

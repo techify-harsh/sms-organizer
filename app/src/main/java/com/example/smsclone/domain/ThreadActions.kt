@@ -14,7 +14,7 @@ class ThreadActions(
 ) {
     suspend fun move(families: List<String>, category: String, moveFuture: Boolean) {
         val now = System.currentTimeMillis()
-        db.threads().setCategory(families, category, CategorySource.USER, now)
+        db.threads().setCategory(families, category, CategorySource.USER, now.toString(), now)
         for (family in families) {
             if (moveFuture) {
                 db.rules().upsert(SenderRule(pattern = family, matchType = "family", category = category, moveFuture = true, createdBy = "user", createdAt = now))
