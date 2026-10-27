@@ -1,0 +1,156 @@
+package com.example.smsclone.ui.settings
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.smsclone.BuildConfig
+import com.example.smsclone.Graph
+import com.example.smsclone.R
+import com.example.smsclone.data.settings.Settings as Prefs
+import com.example.smsclone.notify.Notifier
+import com.example.smsclone.ui.AppState
+import com.example.smsclone.ui.components.Banner
+import com.example.smsclone.ui.components.SettingsRow
+import com.example.smsclone.ui.components.SettingsSection
+import com.example.smsclone.ui.components.SettingsToggleRow
+import com.example.smsclone.ui.components.SubHeader
+import com.example.smsclone.ui.theme.AppTheme
+import com.example.smsclone.ui.theme.AppType
+import com.example.smsclone.ui.theme.Size
+import com.example.smsclone.ui.theme.Space
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** S07: the settings shell. Rows exist only for what is built. */
+@Composable
+fun SettingsScreen(
+    appState: AppState,
+    onBack: () -> Unit,
+    onRequestDefault: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenArchive: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val c = AppTheme.colors
+    Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_settings), onBack = onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
+            SettingsSection(stringResource(R.string.settings_section_messages))
+            SettingsRow(
+                title = stringResource(R.string.settings_app_status),
+                subtitle = stringResource(if (appState.isDefaultSmsApp) R.string.settings_app_status_default else R.string.settings_app_status_not_default),
+                icon = Icons.Default.Sms,
+                danger = !appState.isDefaultSmsApp,
+                chevron = !appState.isDefaultSmsApp,
+                onClick = { if (!appState.isDefaultSmsApp) onRequestDefault() },
+            )
+            SettingsRow(stringResource(R.string.settings_notifications), stringResource(R.string.settings_notifications_sub), Icons.Default.Notifications, onClick = onOpenNotifications)
+            SettingsRow(stringResource(R.string.settings_archive), null, Icons.Default.Archive, onClick = onOpenArchive)
+            SettingsRow(stringResource(R.string.settings_blocked), null, Icons.Default.Block, onClick = onOpenBlocked)
+            SettingsSection(stringResource(R.string.settings_section_app))
+            SettingsRow(stringResource(R.string.settings_about), stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Icons.Default.Info, onClick = onOpenAbout)
+            Spacer(Modifier.height(Space.huge))
+        }
+    }
+}
+
+class NotificationSettingsViewModel : ViewModel() {
+    val notify: StateFlow<Prefs.Notify> = Graph.settings.notify.stateIn(viewModelScope, SharingStarted.Eagerly, Prefs.Notify())
+    fun setPersonal(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyPersonal(on) }
+    fun setPromotions(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyPromotions(on) }
+    fun setOtp(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyOtp(on) }
+    fun setReminders(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyReminders(on) }
+}
+
+/** S10: per-category toggles plus a self-check, the thing the original's users missed most. */
+@Composable
+fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppState, onBack: () -> Unit, onRequestDefault: () -> Unit) {
+    val c = AppTheme.colors
+    val context = LocalContext.current
+    val prefs by vm.notify.collectAsStateWithLifecycle()
+    val openSystem = {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
+    fun channelHint(channel: String): String? =
+        if (Notifier.channelEnabled(context, channel)) null else context.getString(R.string.notif_channel_off)
+
+    Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_notifications), onBack = onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
+            when {
+                !appState.isDefaultSmsApp -> Banner(stringResource(R.string.notif_check_not_default), stringResource(R.string.action_fix), danger = true, onAction = onRequestDefault)
+                !appState.notificationsEnabled -> Banner(stringResource(R.string.notif_check_blocked), stringResource(R.string.action_fix), danger = true, onAction = openSystem)
+                else -> Banner(stringResource(R.string.notif_check_ok), stringResource(R.string.notif_check_title), onAction = openSystem)
+            }
+            SettingsToggleRow(stringResource(R.string.notif_people), channelHint(Notifier.CHANNEL_PERSONAL) ?: stringResource(R.string.notif_people_sub), prefs.personal, onChange = vm::setPersonal)
+            SettingsToggleRow(stringResource(R.string.notif_otp), channelHint(Notifier.CHANNEL_TRANSACTIONS) ?: stringResource(R.string.notif_otp_sub), prefs.otp, onChange = vm::setOtp)
+            SettingsToggleRow(stringResource(R.string.notif_offers), channelHint(Notifier.CHANNEL_PROMOTIONS) ?: stringResource(R.string.notif_offers_sub), prefs.promotions, onChange = vm::setPromotions)
+            SettingsToggleRow(stringResource(R.string.notif_reminders), channelHint(Notifier.CHANNEL_REMINDERS) ?: stringResource(R.string.notif_reminders_sub), prefs.reminders, onChange = vm::setReminders)
+            SettingsRow(stringResource(R.string.action_open_system_settings), stringResource(R.string.notif_system_sub), onClick = openSystem)
+            Spacer(Modifier.height(Space.huge))
+        }
+    }
+}
+
+/** S13: version and the privacy promise, in our words. */
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    val c = AppTheme.colors
+    Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_about), onBack = onBack) }) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState()).padding(Size.gutter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(Space.xxl))
+            // Our own mark: three sorted bars on an accent tile.
+            Column(
+                Modifier.size(Size.fab + Space.xl).background(c.accent, RoundedCornerShape(Space.lg)).padding(Space.lg),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.xs),
+            ) {
+                listOf(1f, 0.7f, 0.45f).forEach { w ->
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(w).height(Space.sm).background(c.onAccent, RoundedCornerShape(50)))
+                }
+            }
+            Spacer(Modifier.height(Space.lg))
+            Text(stringResource(R.string.app_name), style = AppType.lg, color = c.text, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = AppType.sm, color = c.textMuted)
+            Spacer(Modifier.height(Space.xxl))
+            Text(stringResource(R.string.about_privacy), style = AppType.base, color = c.text)
+            Spacer(Modifier.height(Space.lg))
+            Text(stringResource(R.string.about_sorting), style = AppType.base, color = c.textSecondary)
+            Spacer(Modifier.height(Space.lg))
+            Text(stringResource(R.string.about_open_source), style = AppType.sm, color = c.textMuted)
+            Spacer(Modifier.height(Space.huge))
+        }
+    }
+}

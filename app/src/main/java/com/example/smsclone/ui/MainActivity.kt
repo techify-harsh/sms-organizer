@@ -33,6 +33,15 @@ import com.example.smsclone.ui.conversation.ConversationViewModel
 import com.example.smsclone.ui.design.DesignPreviewScreen
 import com.example.smsclone.ui.inbox.InboxScreen
 import com.example.smsclone.ui.inbox.InboxViewModel
+import com.example.smsclone.ui.lists.ListKind
+import com.example.smsclone.ui.lists.ThreadListScreen
+import com.example.smsclone.ui.lists.ThreadListViewModel
+import com.example.smsclone.ui.search.SearchScreen
+import com.example.smsclone.ui.search.SearchViewModel
+import com.example.smsclone.ui.settings.AboutScreen
+import com.example.smsclone.ui.settings.NotificationSettingsScreen
+import com.example.smsclone.ui.settings.NotificationSettingsViewModel
+import com.example.smsclone.ui.settings.SettingsScreen
 import com.example.smsclone.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -41,6 +50,7 @@ data class AppState(val isDefaultSmsApp: Boolean = false, val notificationsEnabl
 sealed class NavRequest {
     data class Thread(val family: String) : NavRequest()
     data class Compose(val to: String, val body: String) : NavRequest()
+    data object Reminders : NavRequest()
 }
 
 class MainActivity : ComponentActivity() {
@@ -115,6 +125,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         when (intent.action) {
             ACTION_OPEN_THREAD -> intent.getStringExtra(EXTRA_FAMILY)?.let { navRequest = NavRequest.Thread(it) }
+            ACTION_OPEN_REMINDERS -> navRequest = NavRequest.Reminders
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW, Intent.ACTION_SEND -> {
                 val data = intent.data
                 val to = data?.schemeSpecificPart?.substringBefore("?")?.replace(",", " ")?.trim().orEmpty()
@@ -138,23 +149,57 @@ class MainActivity : ComponentActivity() {
                         nav.navigate("compose?to=${Uri.encode(request.to)}&body=${Uri.encode(request.body)}")
                     }
                 }
+                is NavRequest.Reminders -> nav.navigate("inbox?tab=reminders") { popUpTo("inbox?tab={tab}") { inclusive = true } }
                 null -> Unit
             }
             navRequest = null
         }
-        NavHost(navController = nav, startDestination = "inbox") {
-            composable("inbox") {
+        NavHost(navController = nav, startDestination = "inbox?tab={tab}") {
+            composable(
+                "inbox?tab={tab}",
+                arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "" }),
+            ) { entry ->
                 val vm: InboxViewModel = viewModel()
                 InboxScreen(
                     vm = vm,
                     appState = appState,
+                    startOnReminders = entry.arguments?.getString("tab") == "reminders",
                     onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") },
                     onCompose = { nav.navigate("compose?to=&body=") },
+                    onOpenSearch = { nav.navigate("search") },
+                    onOpenArchive = { nav.navigate("list/archive") },
+                    onOpenBlocked = { nav.navigate("list/blocked") },
+                    onOpenSettings = { nav.navigate("settings") },
                     onOpenDesign = { nav.navigate("design") },
                     onRequestDefault = { requestDefaultRole() },
                     onOpenNotificationSettings = { openNotificationSettings() },
                 )
             }
+            composable("list/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
+                val kind = if (entry.arguments?.getString("kind") == "blocked") ListKind.BLOCKED else ListKind.ARCHIVE
+                val vm: ThreadListViewModel = viewModel(key = "list-$kind", factory = ThreadListViewModel.Factory(kind))
+                ThreadListScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") })
+            }
+            composable("search") {
+                val vm: SearchViewModel = viewModel()
+                SearchScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenThread = { nav.navigate("conversation/${Uri.encode(it)}") })
+            }
+            composable("settings") {
+                SettingsScreen(
+                    appState = appState,
+                    onBack = { nav.popBackStack() },
+                    onRequestDefault = { requestDefaultRole() },
+                    onOpenNotifications = { nav.navigate("settings/notifications") },
+                    onOpenArchive = { nav.navigate("list/archive") },
+                    onOpenBlocked = { nav.navigate("list/blocked") },
+                    onOpenAbout = { nav.navigate("about") },
+                )
+            }
+            composable("settings/notifications") {
+                val vm: NotificationSettingsViewModel = viewModel()
+                NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() })
+            }
+            composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
             composable(
                 "conversation/{family}",
                 arguments = listOf(navArgument("family") { type = NavType.StringType }),
@@ -185,6 +230,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_OPEN_THREAD = "com.example.smsclone.OPEN_THREAD"
+        const val ACTION_OPEN_REMINDERS = "com.example.smsclone.OPEN_REMINDERS"
         const val EXTRA_FAMILY = "family"
     }
 }
