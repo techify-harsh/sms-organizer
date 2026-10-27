@@ -16,6 +16,7 @@ object SenderNormalizer {
 
     fun normalize(raw: String): Sender {
         val address = raw.trim()
+        if (',' in address) return Sender(groupFamily(address.split(',')), false, null)
         traiHeader.matchEntire(address)?.let { m ->
             return Sender(m.groupValues[2].uppercase(), false, m.groupValues[3].firstOrNull()?.uppercaseChar())
         }
@@ -48,6 +49,17 @@ object SenderNormalizer {
         val digits = t.count { it.isDigit() }
         return digits in 3..15 && t.lastIndexOf('+') <= 0 && t.all { it.isDigit() || it in "+ ()-" }
     }
+
+    /**
+     * S28 Chat mode: one family for a set of people, whatever order they were picked in.
+     * "+919820054321,9810012345" -> "grp:+919810012345,+919820054321". The provider row's address is the members joined by ",".
+     */
+    fun groupFamily(members: List<String>): String =
+        GROUP_PREFIX + members.map { it.trim() }.filter { it.isNotEmpty() }.map { e164(it) }.distinct().sorted().joinToString(",")
+
+    fun isGroup(family: String): Boolean = family.startsWith(GROUP_PREFIX)
+    fun groupMembers(family: String): List<String> = family.removePrefix(GROUP_PREFIX).split(',').filter { it.isNotEmpty() }
+    private const val GROUP_PREFIX = "grp:"
 
     /** "+919876543210" -> "98765 43210" for display; others unchanged. */
     fun displayPhone(family: String): String =

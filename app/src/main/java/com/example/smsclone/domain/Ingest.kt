@@ -38,10 +38,14 @@ class Ingest(
         val now = System.currentTimeMillis()
         val existing = db.threads().get(sms.threadId)
 
+        val group = SenderNormalizer.isGroup(sender.family)
         val decision = if (existing != null && existing.categorySource == CategorySource.USER) {
             Classifier.Decision(existing.category, CategorySource.USER, existing.categoryReason)
         } else if (existing != null && !sms.incoming) {
             Classifier.Decision(existing.category, existing.categorySource, existing.categoryReason)
+        } else if (group) {
+            // S28: a group the user wrote to is people, whatever the words say.
+            Classifier.Decision(Category.PERSONAL, CategorySource.DEFAULT, null)
         } else {
             Classifier.classify(sender, sms.address, sms.body, rules)
         }
@@ -62,7 +66,9 @@ class Ingest(
         val inserted = db.messages().insertIgnore(meta) != -1L
         if (inserted) db.messages().insertFts(MessageFts(sms.id, sms.body))
 
-        val displayName = if (sender.isPhone) {
+        val displayName = if (group) {
+            SenderNormalizer.groupMembers(sender.family).joinToString(", ") { contacts.lookupName(it) ?: SenderNormalizer.displayPhone(it) }
+        } else if (sender.isPhone) {
             contacts.lookupName(sender.family) ?: SenderNormalizer.displayPhone(sender.family)
         } else sender.family
 

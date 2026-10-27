@@ -22,6 +22,8 @@ object SwipeAction { const val NONE = "none"; const val MARK_READ = "mark_read";
     val ALL = listOf(NONE, MARK_READ, MARK_UNREAD, MOVE_TO, ARCHIVE, DELETE) }
 object AutoBackup { const val OFF = "off"; const val DAILY = "daily"; const val WEEKLY = "weekly"; val ALL = listOf(OFF, DAILY, WEEKLY) }
 object DefaultFolder { const val LAST = "last"; val ALL = listOf(LAST, "personal", "transactions", "promotions") }
+/** S28: what a compose to several people does. Bulk: one thread per person (one SMS each). Chat: one group thread. */
+object GroupMode { const val BULK = "bulk"; const val CHAT = "chat"; val ALL = listOf(CHAT, BULK) }
 val RETENTION_CHOICES = listOf(0, 7, 30, 90)
 
 /** User preferences. One DataStore, one flow of the whole bag plus typed setters. */
@@ -56,6 +58,8 @@ class Settings(private val context: Context) {
         val firstRunDone: Boolean = false,
         val unreadOnly: Boolean = false,
     )
+        val groupMode: String = GroupMode.BULK,
+        val classicLayout: Boolean = false,
 
     val notify: Flow<Notify> = context.prefs.data.map { p ->
         Notify(
@@ -90,6 +94,8 @@ class Settings(private val context: Context) {
             unreadOnly = p[UNREAD_ONLY] ?: false,
         )
     }
+            groupMode = p[GROUP_MODE] ?: GroupMode.BULK,
+            classicLayout = p[CLASSIC_LAYOUT] ?: false,
 
     val unreadOnly: Flow<Boolean> = prefs.map { it.unreadOnly }
 
@@ -103,6 +109,9 @@ class Settings(private val context: Context) {
     suspend fun setUnreadOnly(on: Boolean) = set(UNREAD_ONLY, on)
 
     suspend fun setTheme(v: String) = set(THEME, v)
+    suspend fun setWakeScreen(on: Boolean) = set(WAKE_SCREEN, on)
+    suspend fun setGroupMode(v: String) = set(GROUP_MODE, v)
+    suspend fun setClassicLayout(on: Boolean) = set(CLASSIC_LAYOUT, on)
     suspend fun setUseSystemTheme(on: Boolean) = set(USE_SYSTEM_THEME, on)
     suspend fun setQuickRepliesOn(on: Boolean) = set(QUICK_REPLIES_ON, on)
     suspend fun setSignature(v: String) = set(SIGNATURE, v)
@@ -150,3 +159,6 @@ class Settings(private val context: Context) {
         val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
     }
 }
+        val WAKE_SCREEN = booleanPreferencesKey("wake_screen")
+        val GROUP_MODE = stringPreferencesKey("group_mode")
+        val CLASSIC_LAYOUT = booleanPreferencesKey("classic_layout")

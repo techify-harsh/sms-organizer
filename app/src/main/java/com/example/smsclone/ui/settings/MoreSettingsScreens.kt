@@ -92,12 +92,17 @@ class PrefsViewModel : ViewModel() {
 // ---------- shared dialogs ----------
 
 @Composable
-fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, note: String? = null, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = c.bg,
         title = { Text(title, style = AppType.lg, color = c.text) },
-        text = { Column(Modifier.selectableGroup()) { options.forEach { (key, label) -> RadioRow(label, selected == key) { onPick(key) } } } },
+        text = {
+            Column {
+                Column(Modifier.selectableGroup()) { options.forEach { (key, label) -> RadioRow(label, selected == key) { onPick(key) } } }
+                if (note != null) Text(note, style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(top = Space.md))
+            }
+        },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = c.accent) } },
     )
 }

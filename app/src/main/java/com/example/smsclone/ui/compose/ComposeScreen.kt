@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.smsclone.Graph
 import com.example.smsclone.R
+import com.example.smsclone.data.settings.GroupMode
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.domain.ContactResolver
 import com.example.smsclone.ui.components.Composer
@@ -24,6 +27,10 @@ import com.example.smsclone.ui.components.RecipientField
 import com.example.smsclone.ui.components.RecipientSuggestions
 import com.example.smsclone.ui.components.SubHeader
 import com.example.smsclone.ui.theme.AppTheme
+import com.example.smsclone.ui.theme.AppType
+import com.example.smsclone.ui.theme.Size
+import com.example.smsclone.ui.theme.Space
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +52,7 @@ fun ComposeScreen(
     var matches by remember { mutableStateOf(emptyList<ContactResolver.Match>()) }
     var triedInvalid by remember { mutableStateOf(false) }
     var body by remember { mutableStateOf(initialBody) }
+    val groupMode by Graph.settings.prefs.map { it.groupMode }.collectAsState(initial = GroupMode.BULK)
 
     // Debounced contact search; numbers already chosen drop out of the list.
     LaunchedEffect(query, recipients) {
@@ -85,8 +93,21 @@ fun ComposeScreen(
                     if (!commitTyped() || recipients.isEmpty()) return@Composer
                     val text = body
                     val to = recipients.map { it.e164 }
-                    Graph.scope.launch(Dispatchers.IO) { to.forEach { Graph.sender.send(it, text) } }
-                    if (to.size == 1) onSent(SenderNormalizer.normalize(to.first()).family) else onSentMany()
+                    when {
+                        to.size == 1 -> {
+                            Graph.scope.launch(Dispatchers.IO) { Graph.sender.send(to.first(), text) }
+                            onSent(SenderNormalizer.normalize(to.first()).family)
+                        }
+                        // S28 Chat: one group thread, opened straight away like a single chat.
+                        groupMode == GroupMode.CHAT -> {
+                            Graph.scope.launch(Dispatchers.IO) { Graph.sender.sendGroup(to, text) }
+                            onSent(SenderNormalizer.groupFamily(to))
+                        }
+                        else -> {
+                            Graph.scope.launch(Dispatchers.IO) { to.forEach { Graph.sender.send(it, text) } }
+                            onSentMany()
+                        }
+                    }
                 },
             )
         },
@@ -101,6 +122,13 @@ fun ComposeScreen(
                 onCommit = { commitTyped() },
                 onRemove = { r -> recipients = recipients.filterNot { it.e164 == r.e164 } },
             )
+            if (recipients.size > 1) {
+                Text(
+                    stringResource(if (groupMode == GroupMode.CHAT) R.string.group_hint_chat else R.string.group_hint_bulk),
+                    style = AppType.sm, color = c.textMuted,
+                    modifier = Modifier.padding(horizontal = Size.gutter, vertical = Space.sm),
+                )
+            }
             if (matches.isNotEmpty()) {
                 RecipientSuggestions(matches, onPick = { add(Recipient(it.name, it.e164)) }, modifier = Modifier.fillMaxSize())
             } else {

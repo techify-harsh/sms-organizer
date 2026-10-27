@@ -98,8 +98,10 @@ class Harness(val rule: AppRule) {
     /** Saves the current screen to the app's files dir; e2e/run.sh pulls them into e2e/out/shots. */
     fun screenshot(label: String) {
         runCatching {
-            // onRoot() throws when a menu or dialog adds a second root; the first root is the activity.
-            val bmp = rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().asAndroidBitmap()
+            // The whole screen, so dialogs, sheets and menus (their own windows) are in the picture too.
+            rule.waitForIdle()
+            val bmp = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                ?: rule.onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().asAndroidBitmap()
             val dir = java.io.File(rule.activity.filesDir, "e2e-shots").apply { mkdirs() }
             val safe = label.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60)
             java.io.FileOutputStream(java.io.File(dir, "${System.currentTimeMillis()}-$safe.png")).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }

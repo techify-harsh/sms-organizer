@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -40,6 +41,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smsclone.BuildConfig
 import com.example.smsclone.Graph
+import com.example.smsclone.data.settings.GroupMode
 import com.example.smsclone.R
 import com.example.smsclone.data.settings.Settings as Prefs
 import com.example.smsclone.notify.Notifier
@@ -79,6 +81,7 @@ fun SettingsScreen(
     val c = AppTheme.colors
     val p by vm.prefs.collectAsStateWithLifecycle()
     var themeSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var groupDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_settings), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
             SettingsSection(stringResource(R.string.settings_section_messages))
@@ -97,6 +100,7 @@ fun SettingsScreen(
             SettingsRow(stringResource(R.string.settings_swipe), null, Icons.Default.SwipeLeft, onClick = onOpenSwipe)
             SettingsToggleRow(stringResource(R.string.settings_quick_replies), stringResource(R.string.settings_quick_replies_sub), p.quickRepliesOn) { on -> vm.io { Graph.settings.setQuickRepliesOn(on) } }
             SettingsRow(stringResource(R.string.settings_quick_replies_edit), null, androidx.compose.material.icons.Icons.Outlined.Quickreply, enabled = p.quickRepliesOn, onClick = onOpenQuickReplies)
+            SettingsRow(stringResource(R.string.settings_group), stringResource(R.string.settings_group_sub), Icons.Default.Groups, value = groupModeLabel(p.groupMode), chevron = false) { groupDialog = true }
             SettingsRow(stringResource(R.string.settings_archive), null, Icons.Default.Archive, onClick = onOpenArchive)
             SettingsRow(stringResource(R.string.settings_blocked), null, Icons.Default.Block, onClick = onOpenBlocked)
             SettingsSection(stringResource(R.string.settings_section_look))
@@ -108,6 +112,16 @@ fun SettingsScreen(
         }
     }
     if (themeSheet) ThemeSheet(current = p.theme, onApply = { vm.io { Graph.settings.setTheme(it) }; themeSheet = false }, onDismiss = { themeSheet = false })
+    if (groupDialog) {
+        ChoiceDialog(
+            stringResource(R.string.settings_group),
+            GroupMode.ALL.map { it to groupModeLabel(it) },
+            p.groupMode,
+            note = stringResource(R.string.group_dialog_note),
+            onPick = { vm.io { Graph.settings.setGroupMode(it) }; groupDialog = false },
+            onDismiss = { groupDialog = false },
+        )
+    }
 }
 
 class NotificationSettingsViewModel : ViewModel() {
@@ -150,6 +164,9 @@ fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppS
 /** S13: version and the privacy promise, in our words. */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+@Composable
+fun groupModeLabel(v: String): String = stringResource(if (v == GroupMode.CHAT) R.string.group_chat else R.string.group_bulk)
+
     val c = AppTheme.colors
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_about), onBack = onBack) }) { padding ->
         Column(

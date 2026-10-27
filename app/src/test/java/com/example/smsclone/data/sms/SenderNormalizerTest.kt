@@ -27,4 +27,18 @@ class SenderNormalizerTest {
         assertEquals("+919810012345", SenderNormalizer.e164("+91 98100 12345"))
         assertEquals("57575", SenderNormalizer.e164("57575"))
     }
+
+    @Test
+    fun groupFamilyIsTheSortedMemberSet() {
+        val a = SenderNormalizer.groupFamily(listOf("+919820054321", "9810012345"))
+        val b = SenderNormalizer.groupFamily(listOf("098100 12345", "+91 98200 54321", "9820054321"))
+        assertEquals("grp:+919810012345,+919820054321", a)
+        assertEquals(a, b)
+        assertTrue(SenderNormalizer.isGroup(a))
+        assertEquals(listOf("+919810012345", "+919820054321"), SenderNormalizer.groupMembers(a))
+        // The provider row's address for a group is its members joined by ","; it normalizes to the same family.
+        val sender = SenderNormalizer.normalize("+919820054321,+919810012345")
+        assertEquals(a, sender.family)
+        assertFalse(sender.isPhone)
+    }
 }

@@ -71,9 +71,11 @@ class SmsStore(private val context: Context) {
         return uri.lastPathSegment?.toLongOrNull()
     }
 
-    fun insertOutgoing(address: String, body: String, date: Long): Long? {
+    /** [threadId] pins the row to a thread the provider would not pick from the address (S28 group threads). */
+    fun insertOutgoing(address: String, body: String, date: Long, threadId: Long? = null): Long? {
         val values = ContentValues().apply {
             put(Sms.ADDRESS, address)
+            if (threadId != null) put(Sms.THREAD_ID, threadId)
             put(Sms.BODY, body)
             put(Sms.DATE, date)
             put(Sms.READ, 1)

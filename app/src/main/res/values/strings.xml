@@ -311,4 +311,12 @@
     <string name="why_default_phone">It came from a phone number. Chats with people stay in People unless you move them.</string>
     <string name="why_default_business">It came from a business sender ID with no promotion ending and no offer wording, so it went to Updates.</string>
     <string name="why_default_other">This is where messages from this sender land unless you move them.</string>
+    <!-- Milestone 4: could-haves -->
+    <string name="settings_group">Group messaging</string>
+    <string name="settings_group_sub">What happens when you write to several people at once</string>
+    <string name="group_chat">Chat: one conversation for the group</string>
+    <string name="group_bulk">Bulk: a separate message to each person</string>
+    <string name="group_dialog_note">Either way each person gets an ordinary SMS. Plain SMS has no group replies (that needs MMS, which this app does not send), so answers always come back in each person\'s own chat.</string>
+    <string name="group_hint_chat">Group chat: one conversation for everyone here. Change it in Settings, Group messaging.</string>
+    <string name="group_hint_bulk">Each person gets their own message and their own chat. Change it in Settings, Group messaging.</string>
 </resources>
