@@ -1,6 +1,8 @@
 package com.example.smsclone.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -286,6 +288,7 @@ fun Banner(text: String, actionLabel: String, danger: Boolean = false, onAction:
 
 // ---------- Message bubble ----------
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageBubble(
     body: String,
@@ -294,8 +297,12 @@ fun MessageBubble(
     failed: Boolean = false,
     pending: Boolean = false,
     otpCode: String? = null,
+    starred: Boolean = false,
+    selected: Boolean = false,
     onCopyCode: ((String) -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val shape = RoundedCornerShape(
@@ -305,18 +312,25 @@ fun MessageBubble(
     Column(
         Modifier
             .fillMaxWidth()
+            .background(if (selected) c.surfaceTint else Color.Transparent)
             .padding(horizontal = Size.gutter, vertical = Space.xs),
         horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start,
     ) {
         Column(
             Modifier
                 .fillMaxWidth(Size.bubbleMaxWidthFraction)
-                .let { if (failed) it.border(1.dp, c.danger, shape) else it }
+                .let { if (failed) it.border(1.dp, c.danger, shape) else if (selected) it.border(2.dp, c.accent, shape) else it }
                 .clip(shape)
                 .background(if (outgoing) c.accentSoft else c.surface)
-                .let { if (failed && onRetry != null) it.clickable(onClick = onRetry) else it }
+                .let {
+                    when {
+                        failed && onRetry != null -> it.clickable(onClick = onRetry)
+                        onLongClick != null -> it.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                        else -> it
+                    }
+                }
                 .padding(horizontal = Space.md, vertical = 10.dp)
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) { if (selected) this.selected = true },
         ) {
             Text(body, style = AppType.base, color = c.text)
             if (otpCode != null && onCopyCode != null) {
@@ -332,14 +346,17 @@ fun MessageBubble(
             }
         }
         Spacer(Modifier.height(2.dp))
-        Text(
-            when {
-                failed -> stringRes(R.string.status_failed)
-                pending -> stringRes(R.string.status_sending)
-                else -> stamp
-            },
-            style = AppType.sm, color = if (failed) c.danger else c.textMuted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (starred) { StarMark(); Spacer(Modifier.width(Space.xs)) }
+            Text(
+                when {
+                    failed -> stringRes(R.string.status_failed)
+                    pending -> stringRes(R.string.status_sending)
+                    else -> stamp
+                },
+                style = AppType.sm, color = if (failed) c.danger else c.textMuted,
+            )
+        }
     }
 }
 

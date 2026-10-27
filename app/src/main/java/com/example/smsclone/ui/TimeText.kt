@@ -28,6 +28,17 @@ object TimeText {
         else -> weekdayDate.format(Date(ms))
     }
 
+    /** Reminder dates: "today", "tomorrow", else "2 Nov" (with year when not this year). Used in notifications too. */
+    fun dateLabel(ms: Long, now: Long = System.currentTimeMillis()): String = when {
+        sameDay(ms, now) -> "today"
+        sameDay(ms, now + 86_400_000L) -> "tomorrow"
+        sameYear(ms, now) -> dayMonth.format(Date(ms))
+        else -> dayMonthYear.format(Date(ms))
+    }
+
+    fun isToday(ms: Long, now: Long = System.currentTimeMillis()) = sameDay(ms, now)
+    fun isPast(ms: Long, now: Long = System.currentTimeMillis()) = ms < now && !sameDay(ms, now)
+
     fun dayKey(ms: Long): Long {
         val c = Calendar.getInstance().apply { timeInMillis = ms }
         return c.get(Calendar.YEAR) * 1000L + c.get(Calendar.DAY_OF_YEAR)
