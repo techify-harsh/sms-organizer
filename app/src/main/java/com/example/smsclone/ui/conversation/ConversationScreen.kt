@@ -68,6 +68,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
     var draft by remember { mutableStateOf("") }
     var scheduledAt by remember { mutableStateOf<Long?>(null) }
     var pickingTime by remember { mutableStateOf(false) }
+    var attaching by remember { mutableStateOf(false) }
     var stripHidden by remember { mutableStateOf(false) }
     var scheduledDialog by remember { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -154,6 +155,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
                         onSchedule = { pickingTime = true },
                         scheduledAt = scheduledAt,
                         onClearSchedule = { scheduledAt = null },
+                        onAttach = { attaching = true },
                     )
                 }
             }
@@ -218,6 +220,12 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
         }
     }
 
+    if (attaching) {
+        AttachContactDialog(
+            onPick = { card -> draft = listOf(draft.trim(), card).filter { it.isNotEmpty() }.joinToString("\n"); attaching = false },
+            onDismiss = { attaching = false },
+        )
+    }
     if (pickingTime) {
         DateTimePickers(initial = scheduledAt, onPicked = { at ->
             pickingTime = false

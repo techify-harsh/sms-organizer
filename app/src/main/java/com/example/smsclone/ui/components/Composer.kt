@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,7 @@ fun Composer(
     onSchedule: (() -> Unit)? = null,
     scheduledAt: Long? = null,
     onClearSchedule: (() -> Unit)? = null,
+    onAttach: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val canSend = enabled && value.isNotBlank()
@@ -62,6 +64,11 @@ fun Composer(
             .padding(horizontal = Space.sm, vertical = Space.sm),
         verticalAlignment = Alignment.Bottom,
     ) {
+        if (onAttach != null) {
+            IconButton(onClick = onAttach, modifier = Modifier.size(Size.touch)) {
+                Icon(Icons.Default.ContactPage, contentDescription = stringRes(R.string.action_attach_contact), tint = c.iconMuted)
+            }
+        }
         if (onSchedule != null) {
             IconButton(onClick = onSchedule, modifier = Modifier.size(Size.touch)) {
                 Icon(Icons.Default.Schedule, contentDescription = stringRes(R.string.action_schedule), tint = if (scheduledAt != null) c.accent else c.iconMuted)

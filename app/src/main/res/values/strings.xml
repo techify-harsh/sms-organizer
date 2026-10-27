@@ -319,4 +319,10 @@
     <string name="group_dialog_note">Either way each person gets an ordinary SMS. Plain SMS has no group replies (that needs MMS, which this app does not send), so answers always come back in each person\'s own chat.</string>
     <string name="group_hint_chat">Group chat: one conversation for everyone here. Change it in Settings, Group messaging.</string>
     <string name="group_hint_bulk">Each person gets their own message and their own chat. Change it in Settings, Group messaging.</string>
+    <string name="action_attach_contact">Attach contact</string>
+    <string name="attach_title">Send a contact</string>
+    <string name="attach_search">Search contacts</string>
+    <string name="attach_note">The contact goes as a vCard in the text of the message. This app does not send MMS, so there is no file attachment; most phones still offer to save it.</string>
+    <string name="attach_empty">No contact matches</string>
+    <string name="attach_permission">Allow access to contacts to pick one</string>
 </resources>
