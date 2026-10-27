@@ -12,6 +12,9 @@ import com.example.smsclone.data.sms.SenderNormalizer
  */
 object Classifier {
 
+    /** A phone number whose incoming messages read like offers this many times gets the "Move to Offers" banner. */
+    const val PROMO_SUGGEST_THRESHOLD = 3
+
     data class Decision(val category: String, val source: String)
 
     private val promoKeywords = listOf(
@@ -49,12 +52,27 @@ object Classifier {
             return Decision(it.category, CategorySource.KEYWORD)
         }
 
-        val promoHits = promoKeywords.count { lower.contains(it) }
-        return if (promoHits >= 1 && !looksTransactional(body)) {
+        return if (looksPromotional(body)) {
             Decision(Category.PROMOTIONS, CategorySource.KEYWORD)
         } else {
             Decision(Category.TRANSACTIONS, CategorySource.DEFAULT)
         }
+    }
+
+    /** Offer wording without the amount-plus-debit/OTP signals that pin a message to Updates. */
+    fun looksPromotional(body: String): Boolean {
+        val lower = body.lowercase()
+        return promoKeywords.any { lower.contains(it) } && !looksTransactional(body)
+    }
+
+    /**
+     * Step 5 of the architecture: numbers stay in People (a person may forward one offer), but a number that sends
+     * offer wording in [PROMO_SUGGEST_THRESHOLD] or more messages is offered a move. Never after the user chose.
+     */
+    fun promoSuggestionCount(sender: SenderNormalizer.Sender, category: String, source: String, incomingBodies: List<String>): Int {
+        if (!sender.isPhone || category != Category.PERSONAL || source == CategorySource.USER) return 0
+        val hits = incomingBodies.count { looksPromotional(it) }
+        return if (hits >= PROMO_SUGGEST_THRESHOLD) hits else 0
     }
 
     fun looksTransactional(body: String): Boolean =

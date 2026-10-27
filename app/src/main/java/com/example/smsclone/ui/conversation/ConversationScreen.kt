@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smsclone.R
 import com.example.smsclone.ui.TimeText
 import com.example.smsclone.ui.components.Avatar
+import com.example.smsclone.ui.components.Banner
 import com.example.smsclone.ui.components.Composer
 import com.example.smsclone.ui.components.DateSeparator
 import com.example.smsclone.ui.components.EmptyState
@@ -157,6 +158,15 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg)) {
+            if (ui.promoSuggestion > 0 && !selecting) {
+                Banner(
+                    text = stringResource(R.string.banner_promo_suggestion).format(ui.promoSuggestion),
+                    actionLabel = stringResource(R.string.action_move_to_offers),
+                    secondaryLabel = stringResource(R.string.action_keep_in_people),
+                    onSecondary = { vm.keepInPeople() },
+                    onAction = { vm.moveToOffers() },
+                )
+            }
             if (ui.loaded && ui.messages.isEmpty()) {
                 EmptyState(stringResource(R.string.empty_conversation), Modifier.fillMaxSize())
                 return@Column

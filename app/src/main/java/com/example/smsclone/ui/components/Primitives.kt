@@ -273,7 +273,14 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
 // ---------- Banner ----------
 
 @Composable
-fun Banner(text: String, actionLabel: String, danger: Boolean = false, onAction: () -> Unit) {
+fun Banner(
+    text: String,
+    actionLabel: String,
+    danger: Boolean = false,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    onAction: () -> Unit,
+) {
     val c = AppTheme.colors
     Row(
         Modifier
@@ -283,6 +290,9 @@ fun Banner(text: String, actionLabel: String, danger: Boolean = false, onAction:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = AppType.sm, color = c.text, modifier = Modifier.weight(1f))
+        if (secondaryLabel != null && onSecondary != null) {
+            TextButton(onClick = onSecondary) { Text(secondaryLabel, style = AppType.sm, color = c.textMuted) }
+        }
         TextButton(onClick = onAction) { Text(actionLabel, style = AppType.sm, color = if (danger) c.danger else c.accent, fontWeight = FontWeight.Medium) }
     }
 }

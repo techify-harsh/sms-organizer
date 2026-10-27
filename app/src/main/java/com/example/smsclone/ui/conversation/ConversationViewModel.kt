@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.smsclone.Graph
+import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.db.MessageMeta
 import com.example.smsclone.data.db.QuickReply
 import com.example.smsclone.data.db.ScheduledSms
 import com.example.smsclone.data.db.ThreadMeta
 import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.domain.Classifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +47,8 @@ data class ConversationUi(
     val archived: Boolean = false,
     val blocked: Boolean = false,
     val messages: List<MessageUi> = emptyList(),
+    /** How many incoming messages read like offers, when the "Move to Offers" banner should show; 0 otherwise. */
+    val promoSuggestion: Int = 0,
     val loaded: Boolean = false,
 )
 
@@ -108,6 +112,9 @@ class ConversationViewModel(val family: String) : ViewModel() {
     fun block() = io { threads.block(listOf(family), true) }
     fun deleteChat() = io { threads.delete(listOf(family)) }
     fun move(category: String, moveFuture: Boolean) = io { threads.move(listOf(family), category, moveFuture) }
+    /** "Keep in People" on the suggestion: a user rule for People, so the banner never comes back for this number. */
+    fun keepInPeople() = move(Category.PERSONAL, moveFuture = true)
+    fun moveToOffers() = move(Category.PROMOTIONS, moveFuture = true)
 
     // ----- message selection (S16) -----
     fun toggle(smsId: Long) { selected.value = selected.value.let { if (smsId in it) it - smsId else it + smsId } }
@@ -162,6 +169,9 @@ class ConversationViewModel(val family: String) : ViewModel() {
             archived = threads.any { it.archived },
             blocked = threads.any { it.blocked },
             messages = rows,
+            promoSuggestion = Classifier.promoSuggestionCount(
+                sender, latest?.category ?: "", latest?.categorySource ?: "", rows.filter { !it.outgoing }.map { it.body },
+            ),
             loaded = true,
         )
     }

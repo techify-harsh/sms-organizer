@@ -293,4 +293,7 @@
     <string name="font_normal">Normal</string>
     <string name="font_large">Large</string>
     <string name="general_24h">24-hour clock</string>
+    <string name="banner_promo_suggestion">%1$d messages from this number read like offers. Move the chat to Offers?</string>
+    <string name="action_move_to_offers">Move to Offers</string>
+    <string name="action_keep_in_people">Keep in People</string>
 </resources>
