@@ -42,6 +42,13 @@ object SenderNormalizer {
         }
     }
 
+    /** True when typed text can be sent to as it is: phone characters only, 3 to 15 digits (short codes up to full E.164). */
+    fun isDialable(raw: String): Boolean {
+        val t = raw.trim()
+        val digits = t.count { it.isDigit() }
+        return digits in 3..15 && t.lastIndexOf('+') <= 0 && t.all { it.isDigit() || it in "+ ()-" }
+    }
+
     /** "+919876543210" -> "98765 43210" for display; others unchanged. */
     fun displayPhone(family: String): String =
         if (family.startsWith("+91") && family.length == 13) "${family.substring(3, 8)} ${family.substring(8)}" else family

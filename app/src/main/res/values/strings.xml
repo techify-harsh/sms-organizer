@@ -77,6 +77,10 @@
     <string name="hint_recipient">Name or number</string>
     <string name="hint_search">Name, number or words</string>
     <string name="label_to">To</string>
+    <string name="action_remove_recipient">Remove %1$s</string>
+    <string name="error_recipient_invalid">That isn’t a number we can send to. Check the digits, or pick someone from your contacts.</string>
+    <string name="state_suggestions_open">Contact suggestions shown</string>
+    <string name="state_suggestions_closed">No suggestions</string>
     <string name="me">Me</string>
 
     <string name="banner_not_default">This app is not your SMS app, so new messages will not arrive here.</string>

@@ -140,6 +140,7 @@ object Size {
     val chip = 34.dp; val row = 76.dp; val settingsRow = 56.dp; val fab = 56.dp
     val bottomBar = 64.dp; val composer = 52.dp; val button = 40.dp; val badge = 18.dp
     val gutter = 16.dp
+    val recipientChip = 32.dp; val recipientRemove = 24.dp; val recipientInputMin = 120.dp; val hairline = 1.dp
     const val bubbleMaxWidthFraction = 0.75f
 }
 
