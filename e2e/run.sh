@@ -9,7 +9,7 @@ PKG=com.example.smsclone.debug
 OUT=e2e/out; mkdir -p "$OUT"; : > "$OUT/summary.txt"
 pass=0; fail=0
 note(){ echo "$1" | tee -a "$OUT/summary.txt"; }
-check(){ local id="$1" ok="$2" msg="$3"; if [ "$ok" = 1 ]; then pass=$((pass+1)); note "PASS $id $msg"; else fail=$((fail+1)); note "FAIL $id $msg"; fi; }
+check(){ local id="$1" ok="$2" msg="$3"; if [ "${ok:-0}" -ge 1 ] 2>/dev/null; then pass=$((pass+1)); note "PASS $id $msg"; else fail=$((fail+1)); note "FAIL $id $msg"; fi; }
 dumpui(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | python3 -c '
 import sys,re
 s=sys.stdin.read()
