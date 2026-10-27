@@ -6,7 +6,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.smsclone.Graph
 import com.example.smsclone.data.db.MessageMeta
+import com.example.smsclone.data.db.QuickReply
+import com.example.smsclone.data.db.ScheduledSms
 import com.example.smsclone.data.db.ThreadMeta
+import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.SenderNormalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +55,11 @@ class ConversationViewModel(val family: String) : ViewModel() {
     private val messages = Graph.messageActions
 
     val selected = MutableStateFlow<Set<Long>>(emptySet())
+    val scheduled: StateFlow<List<ScheduledSms>> = db.scheduled().observePendingForFamily(family)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val quickReplies: StateFlow<List<QuickReply>> = db.quickReplies().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val prefs: StateFlow<Settings.Prefs> = Graph.settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, Settings.Prefs())
 
     val ui: StateFlow<ConversationUi> = db.threads().observeByFamily(family)
         .flatMapLatest { threads ->
@@ -66,10 +74,23 @@ class ConversationViewModel(val family: String) : ViewModel() {
         io { Graph.ingest.markFamilyRead(family); Graph.notifier.cancel(family) }
     }
 
-    fun send(text: String) {
+    fun send(text: String, withSignature: Boolean = true) {
         val address = ui.value.address.ifBlank { family }
-        io { Graph.sender.send(address, text) }
+        io { Graph.sender.send(address, signed(text, withSignature)) }
     }
+
+    private suspend fun signed(text: String, withSignature: Boolean): String {
+        val sig = if (withSignature) Graph.settings.prefsNow().signature.trim() else ""
+        return if (sig.isEmpty()) text else "${text.trim()}\n$sig"
+    }
+
+    // ----- send later (S23) -----
+    fun scheduleSend(text: String, at: Long) {
+        val address = ui.value.address.ifBlank { family }
+        io { Graph.scheduledSender.schedule(address, family, signed(text, true), at) }
+    }
+    fun sendScheduledNow(id: Long) = io { Graph.scheduledSender.fire(id) }
+    fun cancelScheduled(id: Long) = io { Graph.scheduledSender.cancel(id) }
 
     fun retry(message: MessageUi) = io {
         store.delete(listOf(message.smsId))

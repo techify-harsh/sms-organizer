@@ -3,6 +3,8 @@ package com.example.smsclone.ui.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.ButtonDefaults
@@ -281,6 +288,7 @@ fun ReminderCard(
     dateLine: String?,
     dateTone: DateTone,
     actionLabel: String?,
+    type: String = "bill",
     history: Boolean = false,
     onAction: () -> Unit,
     onDone: () -> Unit,
@@ -288,9 +296,13 @@ fun ReminderCard(
 ) {
     val c = AppTheme.colors
     val dateColor = when (dateTone) { DateTone.Today -> c.accent; DateTone.Overdue -> c.danger; DateTone.Normal -> c.textMuted }
+    val icon = when (type) {
+        "order" -> Icons.Default.LocalShipping; "appointment" -> Icons.Default.MedicalServices; "event" -> Icons.Default.ConfirmationNumber
+        "travel" -> Icons.Default.Flight; "custom" -> Icons.Default.Alarm; else -> Icons.Default.Receipt
+    }
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).semantics(mergeDescendants = true) {}) {
         Row(Modifier.fillMaxWidth().padding(Size.gutter), verticalAlignment = Alignment.Top) {
-            Icon(Icons.Default.Receipt, contentDescription = null, tint = c.iconMuted, modifier = Modifier.size(Size.iconSm).padding(top = 2.dp))
+            Icon(icon, contentDescription = null, tint = c.iconMuted, modifier = Modifier.size(Size.iconSm).padding(top = 2.dp))
             Spacer(Modifier.width(Space.md))
             Column(Modifier.weight(1f)) {
                 Text(title, style = AppType.md, color = if (history) c.textMuted else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -303,13 +315,15 @@ fun ReminderCard(
                     Text(stringRes(R.string.reminder_amount_label), style = AppType.xs, color = c.textMuted)
                     Text(amount, style = AppType.lg, color = if (history) c.textMuted else c.text)
                 }
-                if (!history && actionLabel != null) {
+                if (!history) {
                     Spacer(Modifier.height(Space.md))
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        OutlinedButton(
-                            onClick = onAction, border = BorderStroke(1.dp, c.accent),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent), shape = RoundedCornerShape(50),
-                        ) { Text(actionLabel, style = AppType.base) }
+                        if (actionLabel != null) {
+                            OutlinedButton(
+                                onClick = onAction, border = BorderStroke(1.dp, c.accent),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent), shape = RoundedCornerShape(50),
+                            ) { Text(actionLabel, style = AppType.base) }
+                        }
                         TextButton(onClick = onDone) { Text(stringRes(R.string.action_done), style = AppType.base, color = c.accent) }
                     }
                 }
@@ -366,3 +380,30 @@ fun StarMark() {
 
 @Composable
 fun BoxDivider() { Box(Modifier.fillMaxWidth().height(1.dp).background(AppTheme.colors.border)) }
+
+
+// ---------- Quick reply strip (S15) ----------
+
+@Composable
+fun QuickReplyStrip(replies: List<String>, onSend: (String) -> Unit, onMore: () -> Unit, onHide: () -> Unit) {
+    val c = AppTheme.colors
+    Column(Modifier.fillMaxWidth().background(c.surfaceComposer)) {
+        Row(Modifier.fillMaxWidth().padding(start = Size.gutter, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringRes(R.string.quick_replies_title), style = AppType.sm, color = c.accent, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            IconButton(onClick = onHide, modifier = Modifier.size(Size.touch)) {
+                Icon(Icons.Default.Close, contentDescription = stringRes(R.string.action_hide_quick_replies), tint = c.iconMuted)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = Size.gutter, end = Size.gutter, bottom = Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            replies.forEach { text ->
+                OutlinedButton(onClick = { onSend(text) }, border = BorderStroke(1.dp, c.border), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.textSecondary), shape = RoundedCornerShape(50), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.md, vertical = Space.xs)) {
+                    Text(text, style = AppType.sm, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            TextButton(onClick = onMore) { Text(stringRes(R.string.action_more_replies), style = AppType.sm, color = c.accent) }
+        }
+    }
+}

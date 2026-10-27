@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,18 +39,34 @@ fun Composer(
     onSend: () -> Unit,
     sendDescription: String,
     enabled: Boolean = true,
+    onSchedule: (() -> Unit)? = null,
+    scheduledAt: Long? = null,
+    onClearSchedule: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val canSend = enabled && value.isNotBlank()
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(c.surfaceComposer).navigationBarsPadding().imePadding()) {
+    if (scheduledAt != null) {
+        Row(Modifier.fillMaxWidth().padding(start = Size.gutter, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Schedule, contentDescription = null, tint = c.accent, modifier = Modifier.size(Size.iconSm))
+            Spacer(Modifier.width(Space.xs))
+            Text(stringRes(R.string.scheduled_for).format(com.example.smsclone.ui.TimeText.dateTime(scheduledAt)), style = AppType.sm, color = c.accent, modifier = Modifier.weight(1f))
+            IconButton(onClick = { onClearSchedule?.invoke() }, modifier = Modifier.size(Size.touch)) {
+                Icon(Icons.Default.Close, contentDescription = stringRes(R.string.action_cancel_scheduled), tint = c.iconMuted)
+            }
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .background(c.surfaceComposer)
-            .navigationBarsPadding()
-            .imePadding()
             .padding(horizontal = Space.sm, vertical = Space.sm),
         verticalAlignment = Alignment.Bottom,
     ) {
+        if (onSchedule != null) {
+            IconButton(onClick = onSchedule, modifier = Modifier.size(Size.touch)) {
+                Icon(Icons.Default.Schedule, contentDescription = stringRes(R.string.action_schedule), tint = if (scheduledAt != null) c.accent else c.iconMuted)
+            }
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -72,8 +90,9 @@ fun Composer(
             contentAlignment = Alignment.Center,
         ) {
             IconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(Size.button)) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = sendDescription, tint = c.onAccent)
+                Icon(if (scheduledAt != null) Icons.Default.Schedule else Icons.AutoMirrored.Filled.Send, contentDescription = sendDescription, tint = c.onAccent)
             }
         }
+    }
     }
 }

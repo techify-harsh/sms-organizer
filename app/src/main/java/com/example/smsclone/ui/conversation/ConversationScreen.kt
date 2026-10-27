@@ -18,6 +18,11 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.example.smsclone.ui.components.QuickReplyStrip
+import com.example.smsclone.ui.reminders.DateTimePickers
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -51,12 +56,19 @@ import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.Space
 
 @Composable
-fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
+fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
+    val scheduled by vm.scheduled.collectAsStateWithLifecycle()
+    val quickReplies by vm.quickReplies.collectAsStateWithLifecycle()
+    val prefs by vm.prefs.collectAsStateWithLifecycle()
     var draft by remember { mutableStateOf("") }
+    var scheduledAt by remember { mutableStateOf<Long?>(null) }
+    var pickingTime by remember { mutableStateOf(false) }
+    var stripHidden by remember { mutableStateOf(false) }
+    var scheduledDialog by remember { mutableStateOf<Long?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var moveSheet by remember { mutableStateOf(false) }
     var confirmDeleteChat by remember { mutableStateOf(false) }
@@ -83,6 +95,9 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
                     HeaderIcon(Icons.Default.ContentCopy, stringResource(R.string.action_copy)) {
                         vm.copySelected()
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.message_copied, Toast.LENGTH_SHORT).show()
+                    }
+                    if (selected.size == 1) {
+                        HeaderIcon(Icons.Default.Alarm, stringResource(R.string.action_remind_me)) { val id = selected.first(); vm.clearSelection(); onNewReminder(id, ui.family) }
                     }
                     HeaderIcon(Icons.Default.Delete, stringResource(R.string.action_delete)) { confirmDeleteMessages = true }
                 }
@@ -115,12 +130,29 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
         },
         bottomBar = {
             if (!selecting) {
-                Composer(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    onSend = { vm.send(draft); draft = "" },
-                    sendDescription = "${stringResource(R.string.action_send)} ${ui.displayName}",
-                )
+                Column {
+                    if (ui.isPhone && prefs.quickRepliesOn && !stripHidden && quickReplies.isNotEmpty()) {
+                        QuickReplyStrip(
+                            replies = quickReplies.map { it.text },
+                            onSend = { vm.send(it, withSignature = false) },
+                            onMore = onOpenQuickReplies,
+                            onHide = { stripHidden = true },
+                        )
+                    }
+                    Composer(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        onSend = {
+                            val at = scheduledAt
+                            if (at != null) { vm.scheduleSend(draft, at); scheduledAt = null } else vm.send(draft)
+                            draft = ""
+                        },
+                        sendDescription = if (scheduledAt != null) stringResource(R.string.action_schedule) else "${stringResource(R.string.action_send)} ${ui.displayName}",
+                        onSchedule = { pickingTime = true },
+                        scheduledAt = scheduledAt,
+                        onClearSchedule = { scheduledAt = null },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -157,9 +189,42 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
                         )
                     }
                 }
+                scheduled.forEach { row ->
+                    item(key = "sched-${row.id}") {
+                        MessageBubble(
+                            body = row.body,
+                            stamp = stringResource(R.string.scheduled_for).format(TimeText.dateTime(row.sendAt)),
+                            outgoing = true,
+                            onClick = { scheduledDialog = row.id },
+                            onLongClick = { scheduledDialog = row.id },
+                        )
+                    }
+                }
                 item { Column(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {} }
             }
         }
+    }
+
+    if (pickingTime) {
+        DateTimePickers(initial = scheduledAt, onPicked = { at ->
+            pickingTime = false
+            if (at > System.currentTimeMillis()) scheduledAt = at else Toast.makeText(context, R.string.error_schedule_past, Toast.LENGTH_SHORT).show()
+        }, onDismiss = { pickingTime = false })
+    }
+    scheduledDialog?.let { id ->
+        val row = scheduled.firstOrNull { it.id == id }
+        AlertDialog(
+            onDismissRequest = { scheduledDialog = null },
+            containerColor = c.bg,
+            text = { Text(row?.let { stringResource(R.string.scheduled_hint).format(TimeText.dateTime(it.sendAt)) } ?: "", color = c.text) },
+            confirmButton = { TextButton(onClick = { vm.sendScheduledNow(id); scheduledDialog = null }) { Text(stringResource(R.string.action_send_now), color = c.accent) } },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    TextButton(onClick = { vm.cancelScheduled(id); scheduledDialog = null }) { Text(stringResource(R.string.action_cancel_scheduled), color = c.danger) }
+                    TextButton(onClick = { scheduledDialog = null }) { Text(stringResource(R.string.action_keep), color = c.accent) }
+                }
+            },
+        )
     }
 
     if (moveSheet) {

@@ -32,6 +32,7 @@ import com.example.smsclone.Graph
 import com.example.smsclone.R
 import com.example.smsclone.data.db.Reminder
 import com.example.smsclone.data.db.ReminderStatus
+import com.example.smsclone.data.db.ReminderType
 import com.example.smsclone.domain.parse.Extractors
 import com.example.smsclone.ui.TimeText
 import com.example.smsclone.ui.components.Banner
@@ -73,11 +74,16 @@ private const val TAB_HISTORY = "history"
 /** S04: the Reminders tab inside the home scaffold. */
 @Composable
 fun RemindersTab(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit) {
+    RemindersTabContent(vm, onOpenThread, onOpenSettings)
+}
+
+@Composable
+private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val active by vm.active.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
-    var tab by remember { mutableStateOf(TAB_ALL) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(TAB_ALL) }
     var menuOpen by remember { mutableStateOf(false) }
     val exactOk = remember { Graph.scheduler.canScheduleExact() }
 
@@ -120,20 +126,25 @@ fun RemindersTab(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenS
                 TimeText.isPast(due, now) -> DateTone.Overdue
                 else -> DateTone.Normal
             }
+            val timed = r.type != ReminderType.BILL && r.type != ReminderType.ORDER
             val dateLine = due?.let {
-                when (tone) {
-                    DateTone.Today -> stringResource(R.string.reminder_due_today)
-                    DateTone.Overdue -> stringResource(R.string.reminder_overdue).format(TimeText.dateLabel(it, now))
-                    DateTone.Normal -> stringResource(R.string.reminder_due_on).format(TimeText.dateLabel(it, now))
+                when {
+                    r.type == ReminderType.ORDER -> stringResource(R.string.reminder_arriving).format(TimeText.dateLabel(it, now))
+                    timed -> stringResource(R.string.reminder_at).format(TimeText.dateTime(it))
+                    tone == DateTone.Today -> stringResource(R.string.reminder_due_today)
+                    tone == DateTone.Overdue -> stringResource(R.string.reminder_overdue).format(TimeText.dateLabel(it, now))
+                    else -> stringResource(R.string.reminder_due_on).format(TimeText.dateLabel(it, now))
                 }
             }
+            val subtitle = if (r.type == ReminderType.CUSTOM && r.sourceFamily != null) listOfNotNull(r.subtitle, stringResource(R.string.reminder_custom_attached)).joinToString(" · ") else r.subtitle
             ReminderCard(
                 title = r.title,
-                subtitle = r.subtitle,
+                subtitle = subtitle,
                 amount = r.amountPaise?.let { Extractors.rupees(it) },
                 dateLine = dateLine,
                 dateTone = if (tab == TAB_HISTORY) DateTone.Normal else tone,
-                actionLabel = if (tab == TAB_HISTORY) null else r.actionLabel ?: stringResource(R.string.action_pay),
+                actionLabel = if (tab == TAB_HISTORY) null else r.actionLabel,
+                type = r.type,
                 history = tab == TAB_HISTORY,
                 onAction = {
                     val url = r.actionUrl
