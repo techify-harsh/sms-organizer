@@ -28,9 +28,9 @@ interface Parser {
 
 object ParserRegistry {
     /** Bump when any parser changes so ReparseWorker and Refresh cards re-run over old messages. */
-    const val VERSION = 3
+    const val VERSION = 4
 
-    val all: List<Parser> = listOf(BillTelecomParser, BillUtilityParser, CardDueParser)
+    val all: List<Parser> = listOf(BillTelecomParser, BillUtilityParser, CardDueParser, RailParser, AirParser, BusParser, OrderParser, AppointmentParser, EventParser)
 
     fun run(body: String, family: String, receivedAt: Long): Extracted? {
         for (p in all) {

@@ -98,7 +98,7 @@ class ParsersTest {
             "CESCLT" to "CESC: Payment of Rs 2,340 received for Consumer No 12345678. Thank you.",
             "HDFCBK" to "Rs.2,450.00 debited from a/c **1234 on 20-10-26 to VPA swiggy@ybl. Not you? Call 18002586161.",
             "VM-SBIINB" to "Your OTP for login is 884421. Valid for 5 min. Do not share it.",
-            "AMAZON" to "Your Amazon order 403-1234567-1234567 has shipped and will arrive by 26 Oct.",
+            "AMAZON" to "Amazon: Sign in attempt from a new device. If this was not you, reset your password.",
             "AIRTEL" to "Enjoy 2GB/day with the Rs 299 plan. Recharge now. T&C apply. Reply STOP to opt out.",
         )
         for ((family, body) in none) assertNull("unexpected card for: $body", run(family, body))
