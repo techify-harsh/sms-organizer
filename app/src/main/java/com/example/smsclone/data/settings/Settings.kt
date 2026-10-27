@@ -34,6 +34,7 @@ class Settings(private val context: Context) {
         val promotions: Boolean = true,
         val otp: Boolean = true,
         val reminders: Boolean = true,
+        val wakeScreen: Boolean = false,
     )
 
     data class Prefs(
@@ -57,9 +58,9 @@ class Settings(private val context: Context) {
         val lastBackupBytes: Long = 0,
         val firstRunDone: Boolean = false,
         val unreadOnly: Boolean = false,
-    )
         val groupMode: String = GroupMode.BULK,
         val classicLayout: Boolean = false,
+    )
 
     val notify: Flow<Notify> = context.prefs.data.map { p ->
         Notify(
@@ -67,6 +68,7 @@ class Settings(private val context: Context) {
             promotions = p[NOTIFY_PROMOTIONS] ?: true,
             otp = p[NOTIFY_OTP] ?: true,
             reminders = p[NOTIFY_REMINDERS] ?: true,
+            wakeScreen = p[WAKE_SCREEN] ?: false,
         )
     }
 
@@ -92,10 +94,10 @@ class Settings(private val context: Context) {
             lastBackupBytes = p[LAST_BACKUP_BYTES] ?: 0L,
             firstRunDone = p[FIRST_RUN_DONE] ?: false,
             unreadOnly = p[UNREAD_ONLY] ?: false,
-        )
-    }
             groupMode = p[GROUP_MODE] ?: GroupMode.BULK,
             classicLayout = p[CLASSIC_LAYOUT] ?: false,
+        )
+    }
 
     val unreadOnly: Flow<Boolean> = prefs.map { it.unreadOnly }
 
@@ -107,11 +109,11 @@ class Settings(private val context: Context) {
     suspend fun setNotifyOtp(on: Boolean) = set(NOTIFY_OTP, on)
     suspend fun setNotifyReminders(on: Boolean) = set(NOTIFY_REMINDERS, on)
     suspend fun setUnreadOnly(on: Boolean) = set(UNREAD_ONLY, on)
-
-    suspend fun setTheme(v: String) = set(THEME, v)
     suspend fun setWakeScreen(on: Boolean) = set(WAKE_SCREEN, on)
     suspend fun setGroupMode(v: String) = set(GROUP_MODE, v)
     suspend fun setClassicLayout(on: Boolean) = set(CLASSIC_LAYOUT, on)
+
+    suspend fun setTheme(v: String) = set(THEME, v)
     suspend fun setUseSystemTheme(on: Boolean) = set(USE_SYSTEM_THEME, on)
     suspend fun setQuickRepliesOn(on: Boolean) = set(QUICK_REPLIES_ON, on)
     suspend fun setSignature(v: String) = set(SIGNATURE, v)
@@ -157,8 +159,8 @@ class Settings(private val context: Context) {
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val LAST_BACKUP_BYTES = longPreferencesKey("last_backup_bytes")
         val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
-    }
-}
         val WAKE_SCREEN = booleanPreferencesKey("wake_screen")
         val GROUP_MODE = stringPreferencesKey("group_mode")
         val CLASSIC_LAYOUT = booleanPreferencesKey("classic_layout")
+    }
+}

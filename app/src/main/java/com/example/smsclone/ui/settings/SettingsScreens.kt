@@ -112,7 +112,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(Space.huge))
         }
     }
-    if (themeSheet) ThemeSheet(current = p.theme, onApply = { vm.io { Graph.settings.setTheme(it) }; themeSheet = false }, onDismiss = { themeSheet = false })
     if (groupDialog) {
         ChoiceDialog(
             stringResource(R.string.settings_group),
@@ -123,6 +122,7 @@ fun SettingsScreen(
             onDismiss = { groupDialog = false },
         )
     }
+    if (themeSheet) ThemeSheet(current = p.theme, onApply = { vm.io { Graph.settings.setTheme(it) }; themeSheet = false }, onDismiss = { themeSheet = false })
 }
 
 class NotificationSettingsViewModel : ViewModel() {
@@ -131,6 +131,7 @@ class NotificationSettingsViewModel : ViewModel() {
     fun setPromotions(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyPromotions(on) }
     fun setOtp(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyOtp(on) }
     fun setReminders(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setNotifyReminders(on) }
+    fun setWakeScreen(on: Boolean) = viewModelScope.launch(Dispatchers.IO) { Graph.settings.setWakeScreen(on) }
 }
 
 /** S10: per-category toggles plus a self-check, the thing the original's users missed most. */
@@ -156,18 +157,19 @@ fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppS
             SettingsToggleRow(stringResource(R.string.notif_otp), channelHint(Notifier.CHANNEL_TRANSACTIONS) ?: stringResource(R.string.notif_otp_sub), prefs.otp, onChange = vm::setOtp)
             SettingsToggleRow(stringResource(R.string.notif_offers), channelHint(Notifier.CHANNEL_PROMOTIONS) ?: stringResource(R.string.notif_offers_sub), prefs.promotions, onChange = vm::setPromotions)
             SettingsToggleRow(stringResource(R.string.notif_reminders), channelHint(Notifier.CHANNEL_REMINDERS) ?: stringResource(R.string.notif_reminders_sub), prefs.reminders, onChange = vm::setReminders)
+            SettingsToggleRow(stringResource(R.string.notif_wake), stringResource(R.string.notif_wake_sub), prefs.wakeScreen, onChange = vm::setWakeScreen)
             SettingsRow(stringResource(R.string.action_open_system_settings), stringResource(R.string.notif_system_sub), onClick = openSystem)
             Spacer(Modifier.height(Space.huge))
         }
     }
 }
 
-/** S13: version and the privacy promise, in our words. */
-@Composable
-fun AboutScreen(onBack: () -> Unit) {
 @Composable
 fun groupModeLabel(v: String): String = stringResource(if (v == GroupMode.CHAT) R.string.group_chat else R.string.group_bulk)
 
+/** S13: version and the privacy promise, in our words. */
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
     val c = AppTheme.colors
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_about), onBack = onBack) }) { padding ->
         Column(

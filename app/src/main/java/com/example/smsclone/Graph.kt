@@ -72,7 +72,7 @@ object Graph {
         ingest = Ingest(appContext, db, store, contacts, reminders)
         notifier = Notifier(appContext)
         sender = SmsSender(appContext, store, ingest)
-        inbound = Inbound(store, ingest, notifier, settings)
+        inbound = Inbound(appContext, store, ingest, notifier, settings)
         threadActions = ThreadActions(db, store, notifier)
         messageActions = MessageActions(appContext, db, store)
         search = Search(db)
