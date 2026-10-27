@@ -1,13 +1,9 @@
 package com.example.smsclone.receivers
 
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
@@ -21,46 +17,42 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val family = intent.getStringExtra(EXTRA_FAMILY) ?: return
         val address = intent.getStringExtra(EXTRA_ADDRESS) ?: family
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
+        val nm = NotificationManagerCompat.from(context)
 
         when (intent.action) {
             ACTION_COPY -> {
                 val code = intent.getStringExtra(EXTRA_CODE) ?: return
-                val clip = ClipData.newPlainText("code", code).apply {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                    }
-                }
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                Graph.messageActions.copy(code, sensitive = true)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                     Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
                 }
-                NotificationManagerCompat.from(context).cancel(notificationId)
-                markRead(family)
+                nm.cancel(notificationId)
+                async { Graph.ingest.markFamilyRead(family) }
             }
             ACTION_MARK_READ -> {
-                NotificationManagerCompat.from(context).cancel(notificationId)
-                markRead(family)
+                nm.cancel(notificationId)
+                async { Graph.ingest.markFamilyRead(family) }
+            }
+            ACTION_DELETE -> {
+                val smsId = intent.getLongExtra(EXTRA_SMS_ID, -1L)
+                nm.cancel(notificationId)
+                async { if (smsId >= 0) Graph.messageActions.delete(listOf(smsId)) }
             }
             ACTION_REPLY -> {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
-                NotificationManagerCompat.from(context).cancel(notificationId)
-                val pending = goAsync()
-                Graph.scope.launch {
-                    try {
-                        if (!text.isNullOrEmpty()) Graph.sender.send(address, text)
-                        Graph.ingest.markFamilyRead(family)
-                    } finally {
-                        pending.finish()
-                    }
+                nm.cancel(notificationId)
+                async {
+                    if (!text.isNullOrEmpty()) Graph.sender.send(address, text)
+                    Graph.ingest.markFamilyRead(family)
                 }
             }
         }
     }
 
-    private fun markRead(family: String) {
+    private fun async(block: suspend () -> Unit) {
         val pending = goAsync()
         Graph.scope.launch {
-            try { Graph.ingest.markFamilyRead(family) } finally { pending.finish() }
+            try { block() } finally { pending.finish() }
         }
     }
 
@@ -68,9 +60,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_REPLY = "com.example.smsclone.REPLY"
         const val ACTION_MARK_READ = "com.example.smsclone.MARK_READ"
         const val ACTION_COPY = "com.example.smsclone.COPY_CODE"
+        const val ACTION_DELETE = "com.example.smsclone.DELETE_SMS"
         const val EXTRA_FAMILY = "family"
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_CODE = "code"
+        const val EXTRA_SMS_ID = "sms_id"
         const val EXTRA_NOTIFICATION_ID = "notification_id"
         const val KEY_REPLY = "reply"
     }

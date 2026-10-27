@@ -1,23 +1,29 @@
 package com.example.smsclone.notify
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import com.example.smsclone.R
 import com.example.smsclone.data.db.Category
+import com.example.smsclone.data.db.Reminder
+import com.example.smsclone.data.db.ReminderType
+import com.example.smsclone.data.db.ThreadMeta
 import com.example.smsclone.domain.Ingest
+import com.example.smsclone.domain.parse.Extractors
 import com.example.smsclone.receivers.NotificationActionReceiver
 import com.example.smsclone.ui.MainActivity
+import com.example.smsclone.ui.TimeText
 import com.example.smsclone.ui.theme.LightTokens
 
 class Notifier(private val context: Context) {
@@ -26,70 +32,148 @@ class Notifier(private val context: Context) {
         if (!canPost()) return
         val thread = result.thread
         val sms = result.sms
-        val channel = channelFor(thread.category)
         val id = idFor(thread.senderFamily)
+        val otp = result.message.otpCode
+        val bill = result.reminder?.takeIf { it.type == ReminderType.BILL }
 
-        val open = PendingIntent.getActivity(
-            context, id,
-            Intent(context, MainActivity::class.java)
-                .setAction(MainActivity.ACTION_OPEN_THREAD)
-                .putExtra(MainActivity.EXTRA_FAMILY, thread.senderFamily)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        val builder = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(LightTokens.accent.value.toLong().toInt())
-            .setContentIntent(open)
-            .setAutoCancel(true)
+        val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setWhen(sms.date)
             .setShowWhen(true)
-            .setOnlyAlertOnce(false)
 
-        val otp = result.message.otpCode
-        if (otp != null) {
-            builder.setContentTitle(context.getString(R.string.action_copy_code).replace("Copy code", "Code $otp"))
-                .setContentText("From ${thread.displayName}")
-                .setStyle(NotificationCompat.BigTextStyle().bigText(sms.body))
-                .addAction(0, context.getString(R.string.action_copy_code), action(NotificationActionReceiver.ACTION_COPY, thread, id) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
-                .addAction(0, context.getString(R.string.action_mark_read), action(NotificationActionReceiver.ACTION_MARK_READ, thread, id))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-        } else {
-            val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
-            val me = Person.Builder().setName("Me").setKey("me").build()
-            val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
-            builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
-            if (thread.category == Category.PERSONAL) {
-                val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY)
-                    .setLabel(context.getString(R.string.action_reply)).build()
-                val reply = NotificationCompat.Action.Builder(0, context.getString(R.string.action_reply), action(NotificationActionReceiver.ACTION_REPLY, thread, id))
-                    .addRemoteInput(remoteInput)
-                    .setAllowGeneratedReplies(true)
-                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-                    .build()
-                builder.addAction(reply)
+        when {
+            otp != null -> {
+                val spaced = otp.toCharArray().joinToString(" ")
+                val collapsed = RemoteViews(context.packageName, R.layout.notification_otp).apply {
+                    setTextViewText(R.id.otp_code, otp)
+                    setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, spaced))
+                    setTextViewText(R.id.otp_from, context.getString(R.string.notif_otp_from, thread.displayName))
+                }
+                val expanded = RemoteViews(context.packageName, R.layout.notification_otp_big).apply {
+                    setTextViewText(R.id.otp_code, otp)
+                    setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, spaced))
+                    setTextViewText(R.id.otp_from, context.getString(R.string.notif_otp_from, thread.displayName))
+                    setTextViewText(R.id.otp_body, sms.body)
+                }
+                builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomContentView(collapsed)
+                    .setCustomBigContentView(expanded)
+                    .setContentTitle(context.getString(R.string.notif_otp_title, otp))
+                    .setContentText(context.getString(R.string.notif_otp_from, thread.displayName))
+                    .addAction(0, context.getString(R.string.action_copy), broadcast(NotificationActionReceiver.ACTION_COPY, thread, id, 1) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
+                    .addAction(0, context.getString(R.string.action_delete), broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setChannelId(CHANNEL_TRANSACTIONS)
             }
-            builder.addAction(
-                NotificationCompat.Action.Builder(0, context.getString(R.string.action_mark_read), action(NotificationActionReceiver.ACTION_MARK_READ, thread, id))
-                    .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build(),
-            )
-            builder.setPriority(if (thread.category == Category.PROMOTIONS) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+            bill != null -> {
+                billContent(builder, bill, sms.body, thread, id)
+            }
+            else -> {
+                val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
+                val me = Person.Builder().setName(context.getString(R.string.me)).setKey("me").build()
+                val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
+                builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
+                if (thread.category == Category.PERSONAL) {
+                    val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY)
+                        .setLabel(context.getString(R.string.action_reply)).build()
+                    val reply = NotificationCompat.Action.Builder(0, context.getString(R.string.action_reply), broadcast(NotificationActionReceiver.ACTION_REPLY, thread, id, 3))
+                        .addRemoteInput(remoteInput)
+                        .setAllowGeneratedReplies(true)
+                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                        .build()
+                    builder.addAction(reply)
+                }
+                builder.addAction(
+                    NotificationCompat.Action.Builder(0, context.getString(R.string.action_delete), broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
+                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_DELETE).build(),
+                )
+                builder.addAction(
+                    NotificationCompat.Action.Builder(0, context.getString(R.string.action_mark_read), broadcast(NotificationActionReceiver.ACTION_MARK_READ, thread, id, 4))
+                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build(),
+                )
+                builder.setPriority(if (thread.category == Category.PROMOTIONS) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+            }
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
+    }
+
+    /** A reminder's alarm fired (bill due tomorrow / today). */
+    fun notifyReminder(r: Reminder, sourceBody: String?) {
+        if (!canPost()) return
+        val id = reminderIdFor(r.id)
+        val family = r.sourceFamily
+        val builder = base(CHANNEL_REMINDERS, if (family != null) openThread(family, id) else openReminders(id))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+        val thread = ThreadMeta(0, family ?: "", r.vendor ?: r.title, family ?: "", Category.TRANSACTIONS, "default", lastMessageAt = 0, snippet = "", createdAt = 0, updatedAt = 0)
+        billContent(builder, r, sourceBody ?: "", thread, id)
+        NotificationManagerCompat.from(context).notify(id, builder.build())
+    }
+
+    private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, body: String, thread: ThreadMeta, id: Int) {
+        val amount = bill.amountPaise?.let { Extractors.rupees(it) }
+        val title = listOfNotNull(amount, bill.title).joinToString(" · ")
+        val due = bill.dueAt?.let { context.getString(R.string.reminder_due_on, TimeText.dateLabel(it)) }
+        val line2 = listOfNotNull(due, bill.subtitle).joinToString(" · ")
+        builder.setContentTitle(title)
+            .setContentText(line2)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isBlank()) line2 else "$line2\n$body"))
+            .setChannelId(CHANNEL_REMINDERS)
+            .addAction(0, context.getString(R.string.action_forward), forward(body, id))
+            .addAction(0, context.getString(R.string.action_pay), pay(bill, thread, id))
     }
 
     fun cancel(family: String) {
         NotificationManagerCompat.from(context).cancel(idFor(family))
     }
 
-    private fun action(
-        action: String,
-        thread: com.example.smsclone.data.db.ThreadMeta,
-        notificationId: Int,
-        extras: Intent.() -> Unit = {},
-    ): PendingIntent {
+    fun cancelReminder(reminderId: Long) {
+        NotificationManagerCompat.from(context).cancel(reminderIdFor(reminderId))
+    }
+
+    private fun base(channel: String, contentIntent: PendingIntent): NotificationCompat.Builder =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(LightTokens.accent.value.toLong().toInt())
+            .setContentIntent(contentIntent)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
+
+    private fun openThread(family: String, id: Int): PendingIntent = PendingIntent.getActivity(
+        context, id,
+        Intent(context, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_THREAD)
+            .putExtra(MainActivity.EXTRA_FAMILY, family)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun openReminders(id: Int): PendingIntent = PendingIntent.getActivity(
+        context, id,
+        Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_REMINDERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** FWD: share the SMS text with any app. Launched straight from the shade, so it is an activity intent. */
+    private fun forward(body: String, id: Int): PendingIntent {
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body)
+        val chooser = Intent.createChooser(share, context.getString(R.string.action_forward)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return PendingIntent.getActivity(context, id * 11 + 5, chooser, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** PAY: the link in the SMS when there is one, else the conversation that holds the bill. */
+    private fun pay(bill: Reminder, thread: ThreadMeta, id: Int): PendingIntent {
+        val url = bill.actionUrl
+        val intent = if (url != null) {
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_THREAD)
+                .putExtra(MainActivity.EXTRA_FAMILY, thread.senderFamily).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return PendingIntent.getActivity(context, id * 11 + 6, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun broadcast(action: String, thread: ThreadMeta, notificationId: Int, slot: Int, extras: Intent.() -> Unit = {}): PendingIntent {
         val intent = Intent(context, NotificationActionReceiver::class.java)
             .setAction(action)
             .putExtra(NotificationActionReceiver.EXTRA_FAMILY, thread.senderFamily)
@@ -101,7 +185,7 @@ class Notifier(private val context: Context) {
         } else {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         }
-        return PendingIntent.getBroadcast(context, notificationId * 7 + action.hashCode() % 7, intent, flags)
+        return PendingIntent.getBroadcast(context, notificationId * 11 + slot, intent, flags)
     }
 
     private fun canPost(): Boolean =
@@ -109,6 +193,7 @@ class Notifier(private val context: Context) {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun idFor(family: String): Int = family.hashCode() and 0x7fffffff
+    private fun reminderIdFor(id: Long): Int = (0x40000000 + (id % 0x3fffffff)).toInt()
 
     private fun channelFor(category: String) = when (category) {
         Category.PERSONAL -> CHANNEL_PERSONAL
@@ -120,6 +205,7 @@ class Notifier(private val context: Context) {
         const val CHANNEL_PERSONAL = "personal"
         const val CHANNEL_TRANSACTIONS = "transactions"
         const val CHANNEL_PROMOTIONS = "promotions"
+        const val CHANNEL_REMINDERS = "reminders"
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
@@ -135,6 +221,18 @@ class Notifier(private val context: Context) {
                 NotificationChannel(CHANNEL_PROMOTIONS, context.getString(R.string.channel_promotions), NotificationManager.IMPORTANCE_LOW)
                     .apply { description = context.getString(R.string.channel_promotions_desc) },
             )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = context.getString(R.string.channel_reminders_desc) },
+            )
+        }
+
+        /** True when the app may post and the channel is not muted by the user. */
+        fun channelEnabled(context: Context, channel: String): Boolean {
+            val nm = NotificationManagerCompat.from(context)
+            if (!nm.areNotificationsEnabled()) return false
+            val ch = nm.getNotificationChannel(channel) ?: return true
+            return ch.importance != NotificationManager.IMPORTANCE_NONE
         }
     }
 }

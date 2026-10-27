@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification layout tokens. Mirrors AppType.otp / AppType.sm / Space in Theme.kt; keep them in step. -->
+<resources>
+    <dimen name="notif_otp_text">28sp</dimen>
+    <dimen name="notif_meta_text">14sp</dimen>
+    <dimen name="notif_body_text">14sp</dimen>
+    <dimen name="notif_pad_v">8dp</dimen>
+    <dimen name="notif_gap">4dp</dimen>
+</resources>

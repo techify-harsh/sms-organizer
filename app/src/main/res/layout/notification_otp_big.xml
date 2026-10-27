@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expanded OTP notification: code, sender, then the full message. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="@dimen/notif_pad_v"
+    android:paddingBottom="@dimen/notif_pad_v">
+
+    <TextView
+        android:id="@+id/otp_code"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="@dimen/notif_otp_text"
+        android:textStyle="bold"
+        android:letterSpacing="0.15" />
+
+    <TextView
+        android:id="@+id/otp_from"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/notif_gap"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="@dimen/notif_meta_text" />
+
+    <TextView
+        android:id="@+id/otp_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/notif_pad_v"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="@dimen/notif_body_text" />
+</LinearLayout>
