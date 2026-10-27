@@ -207,3 +207,57 @@ interface ReminderDao {
     @Query("delete from reminders where id = :id")
     suspend fun delete(id: Long)
 }
+
+@Dao
+interface ScheduledSmsDao {
+    @Query("select * from scheduled_sms where senderFamily = :family and status in ('pending','sending') order by sendAt asc")
+    fun observePendingForFamily(family: String): Flow<List<ScheduledSms>>
+
+    @Query("select * from scheduled_sms where status = 'pending' order by sendAt asc")
+    suspend fun pending(): List<ScheduledSms>
+
+    @Query("select * from scheduled_sms where id = :id")
+    suspend fun get(id: Long): ScheduledSms?
+
+    @Upsert
+    suspend fun upsert(row: ScheduledSms): Long
+
+    @Query("update scheduled_sms set status = :status, sentSmsId = :sentSmsId, lastError = :error, attempts = attempts + :attempt, updatedAt = :now where id = :id")
+    suspend fun setStatus(id: Long, status: String, now: Long, sentSmsId: Long? = null, error: String? = null, attempt: Int = 0)
+
+    @Query("delete from scheduled_sms where id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface QuickReplyDao {
+    @Query("select * from quick_replies order by position asc")
+    fun observeAll(): Flow<List<QuickReply>>
+
+    @Query("select * from quick_replies order by position asc")
+    suspend fun all(): List<QuickReply>
+
+    @Query("select count(*) from quick_replies")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(rows: List<QuickReply>)
+
+    @Upsert
+    suspend fun upsert(row: QuickReply)
+
+    @Query("delete from quick_replies where id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("delete from quick_replies")
+    suspend fun clear()
+}
+
+@Dao
+interface BackupDao {
+    @Query("select * from backups where status != 'failed' order by createdAt desc limit 1")
+    fun observeLatest(): Flow<BackupRecord?>
+
+    @Insert
+    suspend fun insert(row: BackupRecord): Long
+}

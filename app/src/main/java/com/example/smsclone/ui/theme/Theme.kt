@@ -78,6 +78,14 @@ object DarkTokens {
     )
 }
 
+// ---- accent palettes for the Teal / Rose / Apricot themes (light base, accent roles swapped) ----
+object AccentTokens {
+    data class Accent(val accent: Color, val accentSoft: Color, val surfaceTint: Color, val surfaceBar: Color)
+    val teal = Accent(Color(0xFF0F766E), Color(0xFFCCEFEA), Color(0xFFEAF7F5), Color(0xFFF0FAF8))
+    val rose = Accent(Color(0xFFBE185D), Color(0xFFFBD5E5), Color(0xFFFCEEF4), Color(0xFFFEF3F8))
+    val apricot = Accent(Color(0xFFC2410C), Color(0xFFFCDCC9), Color(0xFFFDF0E8), Color(0xFFFEF5EF))
+}
+
 @Immutable
 data class AppColors(
     val bg: Color, val bgEmpty: Color, val surface: Color, val surfaceComposer: Color,
@@ -143,12 +151,28 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
 )
 
+/** Picks the colour set for a theme name: midnight is the dark set; teal, rose and apricot re-tint the light set. */
+fun colorsFor(theme: String, systemDark: Boolean, useSystem: Boolean): AppColors {
+    if (useSystem) return if (systemDark) DarkColors else LightColors
+    val a = when (theme) {
+        "teal" -> AccentTokens.teal
+        "rose" -> AccentTokens.rose
+        "apricot" -> AccentTokens.apricot
+        "midnight" -> return DarkColors
+        else -> return LightColors
+    }
+    return LightColors.copy(accent = a.accent, accentLink = a.accent, accentSoft = a.accentSoft, surfaceTint = a.surfaceTint, surfaceBar = a.surfaceBar)
+}
+
 @Composable
 fun AppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    theme: String = "classic",
+    useSystemTheme: Boolean = true,
+    fontScale: Float = 1f,
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) DarkColors else LightColors
+    val colors = colorsFor(theme, isSystemInDarkTheme(), useSystemTheme)
+    val darkTheme = colors === DarkColors
     val scheme = if (darkTheme) darkColorScheme(
         primary = colors.accent, onPrimary = colors.onAccent, primaryContainer = colors.accentSoft,
         background = colors.bg, onBackground = colors.text,
@@ -167,7 +191,11 @@ fun AppTheme(
         titleMedium = AppType.md, bodyLarge = AppType.base, bodyMedium = AppType.sm,
         labelLarge = AppType.base, labelMedium = AppType.sm, labelSmall = AppType.xs,
     )
-    CompositionLocalProvider(LocalAppColors provides colors) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    CompositionLocalProvider(
+        LocalAppColors provides colors,
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale),
+    ) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = AppShapes, content = content)
     }
 }

@@ -132,3 +132,46 @@ data class Reminder(
     val createdAt: Long,
     val updatedAt: Long,
 )
+
+object ScheduledStatus {
+    const val PENDING = "pending"
+    const val SENDING = "sending"
+    const val SENT = "sent"
+    const val FAILED = "failed"
+    const val CANCELLED = "cancelled"
+}
+
+/** A message the user asked to send later. An exact alarm fires it; BootReceiver re-arms it. */
+@Entity(tableName = "scheduled_sms", indices = [Index(value = ["status", "sendAt"]), Index(value = ["senderFamily"])])
+data class ScheduledSms(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val address: String,
+    val senderFamily: String,
+    val body: String,
+    val sendAt: Long,
+    val status: String = ScheduledStatus.PENDING,
+    val sentSmsId: Long? = null,
+    val attempts: Int = 0,
+    val lastError: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(tableName = "quick_replies")
+data class QuickReply(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val position: Int,
+)
+
+/** One backup written (or restored). Local file or a folder the user picked; Drive comes with the release build. */
+@Entity(tableName = "backups")
+data class BackupRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val location: String, // file | folder
+    val uri: String?,
+    val messageCount: Int,
+    val sizeBytes: Long,
+    val status: String, // done | failed | restored
+    val createdAt: Long,
+)

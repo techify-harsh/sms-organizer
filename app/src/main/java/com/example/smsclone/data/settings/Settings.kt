@@ -5,6 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -12,7 +15,16 @@ import kotlinx.coroutines.flow.map
 
 private val Context.prefs: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-/** User preferences. Flags only for now; enums and strings arrive with General settings. */
+object ThemeName { const val CLASSIC = "classic"; const val MIDNIGHT = "midnight"; const val TEAL = "teal"; const val ROSE = "rose"; const val APRICOT = "apricot"
+    val ALL = listOf(CLASSIC, MIDNIGHT, TEAL, ROSE, APRICOT) }
+object FontSize { const val SMALL = "small"; const val NORMAL = "normal"; const val LARGE = "large"; val ALL = listOf(SMALL, NORMAL, LARGE) }
+object SwipeAction { const val NONE = "none"; const val MARK_READ = "mark_read"; const val MARK_UNREAD = "mark_unread"; const val MOVE_TO = "move_to"; const val ARCHIVE = "archive"; const val DELETE = "delete"
+    val ALL = listOf(NONE, MARK_READ, MARK_UNREAD, MOVE_TO, ARCHIVE, DELETE) }
+object AutoBackup { const val OFF = "off"; const val DAILY = "daily"; const val WEEKLY = "weekly"; val ALL = listOf(OFF, DAILY, WEEKLY) }
+object DefaultFolder { const val LAST = "last"; val ALL = listOf(LAST, "personal", "transactions", "promotions") }
+val RETENTION_CHOICES = listOf(0, 7, 30, 90)
+
+/** User preferences. One DataStore, one flow of the whole bag plus typed setters. */
 class Settings(private val context: Context) {
 
     data class Notify(
@@ -20,6 +32,29 @@ class Settings(private val context: Context) {
         val promotions: Boolean = true,
         val otp: Boolean = true,
         val reminders: Boolean = true,
+    )
+
+    data class Prefs(
+        val theme: String = ThemeName.CLASSIC,
+        val useSystemTheme: Boolean = true,
+        val quickRepliesOn: Boolean = true,
+        val signature: String = "",
+        val defaultFolder: String = DefaultFolder.LAST,
+        val lastFolder: String = "personal",
+        val fontSize: String = FontSize.NORMAL,
+        val use24h: Boolean = false,
+        val changeTabsOnSwipe: Boolean = true,
+        val swipeLeft: String = SwipeAction.MARK_READ,
+        val swipeRight: String = SwipeAction.MOVE_TO,
+        val deleteOtpAfterDays: Int = 0,
+        val deletePromoAfterDays: Int = 0,
+        val deleteBlockedAfterDays: Int = 0,
+        val autoBackup: String = AutoBackup.OFF,
+        val backupFolderUri: String = "",
+        val lastBackupAt: Long = 0,
+        val lastBackupBytes: Long = 0,
+        val firstRunDone: Boolean = false,
+        val unreadOnly: Boolean = false,
     )
 
     val notify: Flow<Notify> = context.prefs.data.map { p ->
@@ -31,9 +66,35 @@ class Settings(private val context: Context) {
         )
     }
 
-    val unreadOnly: Flow<Boolean> = context.prefs.data.map { it[UNREAD_ONLY] ?: false }
+    val prefs: Flow<Prefs> = context.prefs.data.map { p ->
+        Prefs(
+            theme = p[THEME] ?: ThemeName.CLASSIC,
+            useSystemTheme = p[USE_SYSTEM_THEME] ?: true,
+            quickRepliesOn = p[QUICK_REPLIES_ON] ?: true,
+            signature = p[SIGNATURE] ?: "",
+            defaultFolder = p[DEFAULT_FOLDER] ?: DefaultFolder.LAST,
+            lastFolder = p[LAST_FOLDER] ?: "personal",
+            fontSize = p[FONT_SIZE] ?: FontSize.NORMAL,
+            use24h = p[USE_24H] ?: false,
+            changeTabsOnSwipe = p[CHANGE_TABS_ON_SWIPE] ?: true,
+            swipeLeft = p[SWIPE_LEFT] ?: SwipeAction.MARK_READ,
+            swipeRight = p[SWIPE_RIGHT] ?: SwipeAction.MOVE_TO,
+            deleteOtpAfterDays = p[DELETE_OTP_DAYS] ?: 0,
+            deletePromoAfterDays = p[DELETE_PROMO_DAYS] ?: 0,
+            deleteBlockedAfterDays = p[DELETE_BLOCKED_DAYS] ?: 0,
+            autoBackup = p[AUTO_BACKUP] ?: AutoBackup.OFF,
+            backupFolderUri = p[BACKUP_FOLDER] ?: "",
+            lastBackupAt = p[LAST_BACKUP_AT] ?: 0L,
+            lastBackupBytes = p[LAST_BACKUP_BYTES] ?: 0L,
+            firstRunDone = p[FIRST_RUN_DONE] ?: false,
+            unreadOnly = p[UNREAD_ONLY] ?: false,
+        )
+    }
+
+    val unreadOnly: Flow<Boolean> = prefs.map { it.unreadOnly }
 
     suspend fun notifyNow(): Notify = notify.first()
+    suspend fun prefsNow(): Prefs = prefs.first()
 
     suspend fun setNotifyPersonal(on: Boolean) = set(NOTIFY_PERSONAL, on)
     suspend fun setNotifyPromotions(on: Boolean) = set(NOTIFY_PROMOTIONS, on)
@@ -41,9 +102,26 @@ class Settings(private val context: Context) {
     suspend fun setNotifyReminders(on: Boolean) = set(NOTIFY_REMINDERS, on)
     suspend fun setUnreadOnly(on: Boolean) = set(UNREAD_ONLY, on)
 
-    private suspend fun set(key: Preferences.Key<Boolean>, value: Boolean) {
-        context.prefs.edit { it[key] = value }
-    }
+    suspend fun setTheme(v: String) = set(THEME, v)
+    suspend fun setUseSystemTheme(on: Boolean) = set(USE_SYSTEM_THEME, on)
+    suspend fun setQuickRepliesOn(on: Boolean) = set(QUICK_REPLIES_ON, on)
+    suspend fun setSignature(v: String) = set(SIGNATURE, v)
+    suspend fun setDefaultFolder(v: String) = set(DEFAULT_FOLDER, v)
+    suspend fun setLastFolder(v: String) = set(LAST_FOLDER, v)
+    suspend fun setFontSize(v: String) = set(FONT_SIZE, v)
+    suspend fun setUse24h(on: Boolean) = set(USE_24H, on)
+    suspend fun setChangeTabsOnSwipe(on: Boolean) = set(CHANGE_TABS_ON_SWIPE, on)
+    suspend fun setSwipeLeft(v: String) = set(SWIPE_LEFT, v)
+    suspend fun setSwipeRight(v: String) = set(SWIPE_RIGHT, v)
+    suspend fun setDeleteOtpAfterDays(v: Int) = set(DELETE_OTP_DAYS, v)
+    suspend fun setDeletePromoAfterDays(v: Int) = set(DELETE_PROMO_DAYS, v)
+    suspend fun setDeleteBlockedAfterDays(v: Int) = set(DELETE_BLOCKED_DAYS, v)
+    suspend fun setAutoBackup(v: String) = set(AUTO_BACKUP, v)
+    suspend fun setBackupFolderUri(v: String) = set(BACKUP_FOLDER, v)
+    suspend fun setLastBackup(at: Long, bytes: Long) { context.prefs.edit { it[LAST_BACKUP_AT] = at; it[LAST_BACKUP_BYTES] = bytes } }
+    suspend fun setFirstRunDone(on: Boolean) = set(FIRST_RUN_DONE, on)
+
+    private suspend fun <T> set(key: Preferences.Key<T>, value: T) { context.prefs.edit { it[key] = value } }
 
     private companion object {
         val NOTIFY_PERSONAL = booleanPreferencesKey("notify_default")
@@ -51,5 +129,24 @@ class Settings(private val context: Context) {
         val NOTIFY_OTP = booleanPreferencesKey("notify_otp")
         val NOTIFY_REMINDERS = booleanPreferencesKey("notify_reminder")
         val UNREAD_ONLY = booleanPreferencesKey("unread_only")
+        val THEME = stringPreferencesKey("theme")
+        val USE_SYSTEM_THEME = booleanPreferencesKey("use_system_theme")
+        val QUICK_REPLIES_ON = booleanPreferencesKey("quick_replies_on")
+        val SIGNATURE = stringPreferencesKey("signature")
+        val DEFAULT_FOLDER = stringPreferencesKey("default_folder")
+        val LAST_FOLDER = stringPreferencesKey("last_folder")
+        val FONT_SIZE = stringPreferencesKey("font_size")
+        val USE_24H = booleanPreferencesKey("use_24h")
+        val CHANGE_TABS_ON_SWIPE = booleanPreferencesKey("change_tabs_on_swipe")
+        val SWIPE_LEFT = stringPreferencesKey("swipe_left")
+        val SWIPE_RIGHT = stringPreferencesKey("swipe_right")
+        val DELETE_OTP_DAYS = intPreferencesKey("delete_otp_after_days")
+        val DELETE_PROMO_DAYS = intPreferencesKey("delete_promo_after_days")
+        val DELETE_BLOCKED_DAYS = intPreferencesKey("delete_blocked_after_days")
+        val AUTO_BACKUP = stringPreferencesKey("auto_backup")
+        val BACKUP_FOLDER = stringPreferencesKey("backup_folder_uri")
+        val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val LAST_BACKUP_BYTES = longPreferencesKey("last_backup_bytes")
+        val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
     }
 }

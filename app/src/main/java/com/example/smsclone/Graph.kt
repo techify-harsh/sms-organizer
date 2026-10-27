@@ -8,6 +8,9 @@ import com.example.smsclone.domain.ContactResolver
 import com.example.smsclone.domain.Inbound
 import com.example.smsclone.domain.Ingest
 import com.example.smsclone.domain.MessageActions
+import com.example.smsclone.domain.QuickReplies
+import com.example.smsclone.domain.ScheduledSender
+import com.example.smsclone.domain.backup.Backup
 import com.example.smsclone.domain.Search
 import com.example.smsclone.domain.SmsSender
 import com.example.smsclone.domain.ThreadActions
@@ -48,6 +51,12 @@ object Graph {
         private set
     lateinit var search: Search
         private set
+    lateinit var scheduledSender: ScheduledSender
+        private set
+    lateinit var quickReplies: QuickReplies
+        private set
+    lateinit var backup: Backup
+        private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -67,5 +76,8 @@ object Graph {
         threadActions = ThreadActions(db, store, notifier)
         messageActions = MessageActions(appContext, db, store)
         search = Search(db)
+        scheduledSender = ScheduledSender(db, sender, scheduler)
+        quickReplies = QuickReplies(db)
+        backup = Backup(appContext, db, store, ingest, reminders, settings)
     }
 }

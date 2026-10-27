@@ -8,7 +8,18 @@ import java.util.Date
 import java.util.Locale
 
 object TimeText {
-    private val time = SimpleDateFormat("h:mm a", Locale.getDefault())
+    @Volatile var use24h: Boolean = false
+    private val time12 = SimpleDateFormat("h:mm a", Locale.getDefault())
+    private val time24 = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val time: SimpleDateFormat get() = if (use24h) time24 else time12
+    private val dayTime = SimpleDateFormat("EEE d MMM, h:mm a", Locale.getDefault())
+    private val dayTime24 = SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault())
+    private val dateOnly = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault())
+
+    /** "Tue 4 Nov, 4:00 PM" for scheduled messages and reminders with a time. */
+    fun dateTime(ms: Long): String = (if (use24h) dayTime24 else dayTime).format(Date(ms))
+    fun longDate(ms: Long): String = dateOnly.format(Date(ms))
+    fun fileStamp(): String = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
     private val dayMonth = SimpleDateFormat("d MMM", Locale.getDefault())
     private val dayMonthYear = SimpleDateFormat("d MMM yy", Locale.getDefault())
     private val weekdayDate = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
