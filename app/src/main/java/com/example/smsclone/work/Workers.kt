@@ -9,6 +9,7 @@ import androidx.work.WorkerParameters
 import com.example.smsclone.Graph
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.settings.AutoBackup
+import com.example.smsclone.domain.backup.Backup
 import java.util.concurrent.TimeUnit
 
 /** S09: deletes old OTP, promotional and blocked messages once a day, per the Message rules settings. */
@@ -52,14 +53,21 @@ object Retention {
 class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         Graph.init(applicationContext)
-        val p = Graph.settings.prefsNow()
-        if (p.autoBackup == AutoBackup.OFF || p.backupFolderUri.isBlank()) return Result.success()
         return try {
-            Graph.backup.backupToFolder(android.net.Uri.parse(p.backupFolderUri))
+            FolderBackup.run()
             Result.success()
         } catch (e: Exception) {
             Result.retry()
         }
+    }
+}
+
+object FolderBackup {
+    /** The worker's body: one backup into the chosen folder when auto-backup is on. Null when it is off or no folder is set. */
+    suspend fun run(): Backup.Summary? {
+        val p = Graph.settings.prefsNow()
+        if (p.autoBackup == AutoBackup.OFF || p.backupFolderUri.isBlank()) return null
+        return Graph.backup.backupToFolder(android.net.Uri.parse(p.backupFolderUri))
     }
 }
 

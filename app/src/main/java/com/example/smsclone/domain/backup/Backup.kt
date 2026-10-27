@@ -4,6 +4,7 @@ import android.content.ContentProviderOperation
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
 import android.provider.Telephony.Sms
 import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.BackupRecord
@@ -35,6 +36,11 @@ class Backup(
     private val settings: Settings,
 ) {
     data class Summary(val messages: Int, val bytes: Long)
+
+    companion object {
+        const val PREFIX = "inbox-backup-"
+        const val KEEP = 3
+    }
     data class RestoreSummary(val added: Int, val skipped: Int, val threads: Int)
 
     suspend fun export(out: OutputStream): Summary {
@@ -78,26 +84,40 @@ class Backup(
         return export(out)
     }
 
-    /** Writes "inbox-backup-YYYYMMDD-HHmm.json" into a folder picked with ACTION_OPEN_DOCUMENT_TREE, keeps the newest three. */
-    suspend fun backupToFolder(tree: Uri): Summary {
-        val resolver = context.contentResolver
-        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val name = "inbox-backup-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".json"
-        val file = DocumentsContract.createDocument(resolver, parent, "application/json", name) ?: error("cannot create file in folder")
-        val summary = exportTo(file)
-        // prune
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val found = ArrayList<Pair<String, Long>>()
-        resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
-            while (c.moveToNext()) {
-                val n = c.getString(1) ?: continue
-                if (n.startsWith("inbox-backup-") && n.endsWith(".json")) found += c.getString(0) to c.getLong(2)
-            }
+    /**
+     * Writes "inbox-backup-YYYYMMDD-HHmmss-SSS.json" into a folder and keeps the newest [KEEP]. The folder is a tree picked
+     * with ACTION_OPEN_DOCUMENT_TREE (content://) or a plain directory (file://, used by the e2e spec); DocumentFile hides
+     * the difference. Drive's appDataFolder will be a third kind of folder behind the same export.
+     */
+    suspend fun backupToFolder(folderUri: Uri): Summary {
+        val folder = folderOf(folderUri) ?: error("cannot open folder $folderUri")
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
+        // No extension here: DocumentFile adds ".json" from the MIME type on both kinds of folder.
+        val file = folder.createFile("application/json", "$PREFIX$stamp") ?: error("cannot create a file in $folderUri")
+        val summary = try {
+            exportTo(file.uri)
+        } catch (e: Exception) {
+            file.delete(); throw e
         }
-        found.sortedByDescending { it.second }.drop(3).forEach { (id, _) ->
-            runCatching { DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id)) }
-        }
+        prune(folder)
         return summary
+    }
+
+    /** Backup files in the folder, newest first. */
+    fun backupsIn(folderUri: Uri): List<DocumentFile> = folderOf(folderUri)?.let { backupFiles(it) }.orEmpty()
+
+    private fun backupFiles(folder: DocumentFile): List<DocumentFile> =
+        folder.listFiles()
+            .filter { val n = it.name.orEmpty(); n.startsWith(PREFIX) && n.endsWith(".json") }
+            .sortedWith(compareByDescending<DocumentFile> { it.lastModified() }.thenByDescending { it.name })
+
+    private fun prune(folder: DocumentFile) {
+        backupFiles(folder).drop(KEEP).forEach { runCatching { it.delete() } }
+    }
+
+    private fun folderOf(uri: Uri): DocumentFile? = when (uri.scheme) {
+        "file" -> uri.path?.let { DocumentFile.fromFile(java.io.File(it)) }
+        else -> if (DocumentsContract.isTreeUri(uri)) DocumentFile.fromTreeUri(context, uri) else null
     }
 
     /** Reads a backup file and writes what is missing into the provider and Room. Only while this app holds the SMS role. */
