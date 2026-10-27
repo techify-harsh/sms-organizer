@@ -19,10 +19,17 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.AutoDelete
+import androidx.compose.material.icons.filled.SwipeLeft
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.outlined.Quickreply
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +62,7 @@ import kotlinx.coroutines.launch
 /** S07: the settings shell. Rows exist only for what is built. */
 @Composable
 fun SettingsScreen(
+    vm: PrefsViewModel,
     appState: AppState,
     onBack: () -> Unit,
     onRequestDefault: () -> Unit,
@@ -62,8 +70,15 @@ fun SettingsScreen(
     onOpenArchive: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenGeneral: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenRules: () -> Unit,
+    onOpenSwipe: () -> Unit,
+    onOpenQuickReplies: () -> Unit,
 ) {
     val c = AppTheme.colors
+    val p by vm.prefs.collectAsStateWithLifecycle()
+    var themeSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_settings), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
             SettingsSection(stringResource(R.string.settings_section_messages))
@@ -75,14 +90,24 @@ fun SettingsScreen(
                 chevron = !appState.isDefaultSmsApp,
                 onClick = { if (!appState.isDefaultSmsApp) onRequestDefault() },
             )
+            SettingsRow(stringResource(R.string.settings_general), stringResource(R.string.settings_general_sub), Icons.Default.Tune, onClick = onOpenGeneral)
             SettingsRow(stringResource(R.string.settings_notifications), stringResource(R.string.settings_notifications_sub), Icons.Default.Notifications, onClick = onOpenNotifications)
+            SettingsRow(stringResource(R.string.settings_backup), null, Icons.Default.CloudUpload, onClick = onOpenBackup)
+            SettingsRow(stringResource(R.string.settings_rules), stringResource(R.string.settings_rules_sub), Icons.Default.AutoDelete, onClick = onOpenRules)
+            SettingsRow(stringResource(R.string.settings_swipe), null, Icons.Default.SwipeLeft, onClick = onOpenSwipe)
+            SettingsToggleRow(stringResource(R.string.settings_quick_replies), stringResource(R.string.settings_quick_replies_sub), p.quickRepliesOn) { on -> vm.io { Graph.settings.setQuickRepliesOn(on) } }
+            SettingsRow(stringResource(R.string.settings_quick_replies_edit), null, androidx.compose.material.icons.Icons.Outlined.Quickreply, enabled = p.quickRepliesOn, onClick = onOpenQuickReplies)
             SettingsRow(stringResource(R.string.settings_archive), null, Icons.Default.Archive, onClick = onOpenArchive)
             SettingsRow(stringResource(R.string.settings_blocked), null, Icons.Default.Block, onClick = onOpenBlocked)
+            SettingsSection(stringResource(R.string.settings_section_look))
+            SettingsToggleRow(stringResource(R.string.settings_use_system_theme), stringResource(R.string.settings_use_system_theme_sub), p.useSystemTheme) { on -> vm.io { Graph.settings.setUseSystemTheme(on) } }
+            SettingsRow(stringResource(R.string.settings_theme), null, Icons.Default.Palette, value = themeLabel(p.theme), enabled = !p.useSystemTheme, chevron = false) { themeSheet = true }
             SettingsSection(stringResource(R.string.settings_section_app))
             SettingsRow(stringResource(R.string.settings_about), stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Icons.Default.Info, onClick = onOpenAbout)
             Spacer(Modifier.height(Space.huge))
         }
     }
+    if (themeSheet) ThemeSheet(current = p.theme, onApply = { vm.io { Graph.settings.setTheme(it) }; themeSheet = false }, onDismiss = { themeSheet = false })
 }
 
 class NotificationSettingsViewModel : ViewModel() {

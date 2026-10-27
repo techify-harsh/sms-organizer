@@ -163,4 +163,127 @@
     <string name="about_privacy">Your messages stay on this phone. There is no account, no server and no analytics. Nothing is uploaded unless you choose to back up to your own Google Drive.</string>
     <string name="about_sorting">Messages are sorted by rules that run on the device: the sender header, a few keywords, and the moves you make.</string>
     <string name="about_open_source">Built in the open. The source and licence will be published with the first release.</string>
+
+    <!-- milestone 3 -->
+    <string name="title_new_reminder">New reminder</string>
+    <string name="label_reminder_name">Name</string>
+    <string name="hint_reminder_name">Call the plumber, pay the maid, pick up the parcel</string>
+    <string name="label_description">Notes</string>
+    <string name="hint_description">Anything you want to remember with it</string>
+    <string name="label_date">Date</string>
+    <string name="label_time">Time</string>
+    <string name="action_attach_sms">Attach a message</string>
+    <string name="action_detach">Remove the message</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_set_reminder">Set reminder</string>
+    <string name="action_next">Next</string>
+    <string name="action_remind_me">Remind me</string>
+    <string name="title_pick_message">Pick a message</string>
+    <string name="error_reminder_name">Give the reminder a name.</string>
+    <string name="error_reminder_time">Pick a date and time that is still ahead.</string>
+    <string name="empty_messages_to_attach">No messages to pick from yet.</string>
+    <string name="reminders_fab">New reminder</string>
+    <string name="reminder_at">%1$s</string>
+    <string name="reminder_arriving">Arriving %1$s</string>
+    <string name="reminder_custom_attached">Open the message</string>
+    <string name="action_track">Track</string>
+    <string name="action_open">Open</string>
+    <string name="notif_reminder_soon">Coming up · %1$s</string>
+    <string name="notif_custom_title">Reminder: %1$s</string>
+
+    <string name="action_schedule">Send later</string>
+    <string name="scheduled_for">Scheduled for %1$s</string>
+    <string name="scheduled_hint">This message goes out on %1$s, even if the app is closed.</string>
+    <string name="action_send_now">Send now</string>
+    <string name="action_cancel_scheduled">Cancel sending</string>
+    <string name="action_keep">Keep</string>
+    <string name="error_schedule_past">Pick a time that is still ahead.</string>
+
+    <string name="quick_replies_title">Quick replies</string>
+    <string name="action_hide_quick_replies">Hide quick replies</string>
+    <string name="action_more_replies">More…</string>
+    <string name="title_quick_replies_edit">Quick replies</string>
+    <string name="hint_quick_reply">A reply you send often</string>
+    <string name="action_add">Add</string>
+    <string name="action_save">Save</string>
+    <string name="action_reset_defaults">Reset to defaults</string>
+    <string name="empty_quick_replies">No quick replies yet. Add one below.</string>
+
+    <string name="settings_general">General</string>
+    <string name="settings_general_sub">Signature, start tab, text size, clock</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="settings_rules">Message rules</string>
+    <string name="settings_rules_sub">Auto-delete old codes, offers and blocked messages</string>
+    <string name="settings_swipe">Swipe actions</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_use_system_theme">Follow the system light or dark mode</string>
+    <string name="settings_use_system_theme_sub">Turn off to pick a theme of your own</string>
+    <string name="settings_quick_replies">Show quick replies</string>
+    <string name="settings_quick_replies_sub">One-tap replies in chats with people</string>
+    <string name="settings_quick_replies_edit">Edit quick replies</string>
+    <string name="settings_section_look">Look</string>
+
+    <string name="rules_otp">Delete one-time codes after</string>
+    <string name="rules_promo">Delete offers after</string>
+    <string name="rules_blocked">Delete blocked messages after</string>
+    <string name="rules_never">Never</string>
+    <string name="rules_days">%1$d days</string>
+    <string name="rules_hint">Runs once a day in the background. Starred messages are never deleted.</string>
+    <string name="action_clean_now">Clean up now</string>
+    <string name="rules_cleaned">%1$d message(s) deleted</string>
+
+    <string name="backup_last">Last backup</string>
+    <string name="backup_never">Never</string>
+    <string name="backup_size">Size</string>
+    <string name="backup_explainer">Your messages, categories, rules and quick replies go into one file you keep. Nothing leaves the phone unless you move the file yourself.</string>
+    <string name="action_backup_file">Back up to a file</string>
+    <string name="action_restore_file">Restore from a file</string>
+    <string name="backup_folder">Auto-backup folder</string>
+    <string name="backup_folder_none">Pick a folder</string>
+    <string name="backup_auto">Auto backup</string>
+    <string name="backup_auto_off">Off</string>
+    <string name="backup_auto_daily">Daily</string>
+    <string name="backup_auto_weekly">Weekly</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_sub">Comes with the release build; needs its own sign-in setup</string>
+    <string name="backup_done">Backed up %1$d messages (%2$s)</string>
+    <string name="restore_done">Restored %1$d messages, %2$d were already here</string>
+    <string name="backup_failed">Could not write the backup: %1$s</string>
+    <string name="restore_failed">Could not read that file: %1$s</string>
+    <string name="backup_working">Working…</string>
+    <string name="confirm_restore">Restore from this file? Messages already on the phone are kept; missing ones are added.</string>
+
+    <string name="firstrun_title">Got a backup?</string>
+    <string name="firstrun_body">If you backed up from this app before, pick the file and your messages, rules and quick replies come back. You can also do this later from Settings.</string>
+    <string name="action_skip">Skip</string>
+
+    <string name="swipe_change_tabs">Swipe between tabs</string>
+    <string name="swipe_change_tabs_sub">Turn off to swipe on a chat instead</string>
+    <string name="swipe_left">Swipe left</string>
+    <string name="swipe_right">Swipe right</string>
+    <string name="swipe_none">Nothing</string>
+    <string name="swipe_mark_read">Mark read</string>
+    <string name="swipe_mark_unread">Mark unread</string>
+    <string name="swipe_move">Move to</string>
+    <string name="swipe_archive">Archive</string>
+    <string name="swipe_delete">Delete</string>
+
+    <string name="theme_title">Theme</string>
+    <string name="theme_classic">Classic</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_teal">Teal</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_apricot">Apricot</string>
+    <string name="action_apply">Apply</string>
+
+    <string name="general_signature">Signature</string>
+    <string name="general_signature_sub">Added to the end of messages you type</string>
+    <string name="general_signature_none">None</string>
+    <string name="general_default_folder">Open on</string>
+    <string name="general_folder_last">Last used tab</string>
+    <string name="general_font">Text size</string>
+    <string name="font_small">Small</string>
+    <string name="font_normal">Normal</string>
+    <string name="font_large">Large</string>
+    <string name="general_24h">24-hour clock</string>
 </resources>
