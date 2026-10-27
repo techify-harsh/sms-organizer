@@ -74,12 +74,12 @@ private const val TAB_HISTORY = "history"
 
 /** S04: the Reminders tab inside the home scaffold. */
 @Composable
-fun RemindersTab(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit) {
-    RemindersTabContent(vm, onOpenThread, onOpenSettings)
+fun RemindersTab(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit, showHeader: Boolean = true) {
+    RemindersTabContent(vm, onOpenThread, onOpenSettings, showHeader)
 }
 
 @Composable
-private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit) {
+private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -> Unit, onOpenSettings: () -> Unit, showHeader: Boolean) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val active by vm.active.collectAsStateWithLifecycle()
@@ -88,7 +88,7 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
     var menuOpen by remember { mutableStateOf(false) }
     val exactOk = remember { Graph.scheduler.canScheduleExact() }
 
-    HomeHeader(stringResource(R.string.title_reminders)) {
+    val menu: @Composable () -> Unit = {
         Box {
             HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -100,6 +100,12 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
                 DropdownMenuItem(text = { Text(stringResource(R.string.menu_settings)) }, onClick = { menuOpen = false; onOpenSettings() })
             }
         }
+    }
+    // S29 Classic: the title lives in the coloured bar above, so only the menu stays here.
+    if (showHeader) {
+        HomeHeader(stringResource(R.string.title_reminders)) { menu() }
+    } else {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) { menu() }
     }
     if (!exactOk) {
         Banner(stringResource(R.string.banner_exact_alarms_off), stringResource(R.string.action_allow)) {

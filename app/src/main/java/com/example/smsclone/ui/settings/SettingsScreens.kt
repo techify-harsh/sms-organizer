@@ -106,6 +106,7 @@ fun SettingsScreen(
             SettingsSection(stringResource(R.string.settings_section_look))
             SettingsToggleRow(stringResource(R.string.settings_use_system_theme), stringResource(R.string.settings_use_system_theme_sub), p.useSystemTheme) { on -> vm.io { Graph.settings.setUseSystemTheme(on) } }
             SettingsRow(stringResource(R.string.settings_theme), null, Icons.Default.Palette, value = themeLabel(p.theme), enabled = !p.useSystemTheme, chevron = false) { themeSheet = true }
+            SettingsToggleRow(stringResource(R.string.settings_classic), stringResource(R.string.settings_classic_sub), p.classicLayout) { on -> vm.io { Graph.settings.setClassicLayout(on) } }
             SettingsSection(stringResource(R.string.settings_section_app))
             SettingsRow(stringResource(R.string.settings_about), stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Icons.Default.Info, onClick = onOpenAbout)
             Spacer(Modifier.height(Space.huge))

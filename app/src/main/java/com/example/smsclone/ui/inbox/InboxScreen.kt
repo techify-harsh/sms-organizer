@@ -56,6 +56,8 @@ import com.example.smsclone.ui.AppState
 import com.example.smsclone.ui.TimeText
 import com.example.smsclone.ui.components.Banner
 import com.example.smsclone.ui.components.CategoryChipRow
+import com.example.smsclone.ui.components.ClassicCategoryBar
+import com.example.smsclone.ui.components.ClassicHomeHeader
 import com.example.smsclone.ui.components.ChipItem
 import com.example.smsclone.ui.components.EmptyState
 import com.example.smsclone.ui.components.HeaderIcon
@@ -93,6 +95,7 @@ fun InboxScreen(
     val unreadOnly by vm.unreadOnly.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
+    val classic = prefs.classicLayout
     var swipeMoveFamily by remember { mutableStateOf<String?>(null) }
     var swipeDeleteFamily by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -127,7 +130,9 @@ fun InboxScreen(
             }
         },
         bottomBar = {
-            if (!selecting) {
+            if (!selecting && classic) {
+                if (bottomTab == 0) ClassicCategoryBar(chips, selected = category, onSelect = { vm.select(it) })
+            } else if (!selecting) {
                 NavigationBar(containerColor = c.surfaceBar) {
                     listOf(R.string.title_messages, R.string.title_reminders).forEachIndexed { i, label ->
                         NavigationBarItem(
@@ -146,9 +151,11 @@ fun InboxScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg)) {
+            val tabTitles = listOf(stringResource(R.string.title_messages), stringResource(R.string.title_reminders))
             if (bottomTab == 1) {
                 val rvm: RemindersViewModel = viewModel()
-                RemindersTab(rvm, onOpenThread = onOpenThread, onOpenSettings = onOpenSettings)
+                if (classic) ClassicHomeHeader(stringResource(R.string.app_name), tabTitles, bottomTab, onSelectTab = { bottomTab = it })
+                RemindersTab(rvm, onOpenThread = onOpenThread, onOpenSettings = onOpenSettings, showHeader = !classic)
                 return@Column
             }
 
@@ -171,10 +178,11 @@ fun InboxScreen(
                     }
                 }
             } else {
-                HomeHeader(stringResource(R.string.title_messages)) {
-                    HeaderIcon(Icons.Default.Search, stringResource(R.string.action_search), onOpenSearch)
+                val headerTint = if (classic) c.onAccent else null
+                val headerActions: @Composable () -> Unit = {
+                    HeaderIcon(Icons.Default.Search, stringResource(R.string.action_search), tint = headerTint, onClick = onOpenSearch)
                     Box {
-                        HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
+                        HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more), tint = headerTint) { menuOpen = true }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.menu_unread_only)) },
@@ -189,12 +197,24 @@ fun InboxScreen(
                         }
                     }
                 }
+                // S29: Classic swaps only the chrome; the menu, banners and list are the same.
+                if (classic) {
+                    ClassicHomeHeader(stringResource(R.string.app_name), tabTitles, bottomTab, onSelectTab = { bottomTab = it }) { headerActions() }
+                } else {
+                    HomeHeader(stringResource(R.string.title_messages)) { headerActions() }
+                }
                 if (!appState.isDefaultSmsApp) {
                     Banner(stringResource(R.string.banner_not_default), stringResource(R.string.action_fix), danger = true, onAction = onRequestDefault)
                 } else if (!appState.notificationsEnabled) {
                     Banner(stringResource(R.string.banner_notifications_off), stringResource(R.string.action_fix), onAction = onOpenNotificationSettings)
                 }
-                CategoryChipRow(chips, selected = category, onSelect = { vm.select(it) })
+                val unreadHere = unread[category] ?: 0
+                if (!classic) {
+                    CategoryChipRow(chips, selected = category, onSelect = { vm.select(it) })
+                } else if (unreadHere > 0 && !unreadOnly) {
+                    val label = chips.firstOrNull { it.key == category }?.label.orEmpty()
+                    Banner(stringResource(R.string.classic_unread, unreadHere, label), stringResource(R.string.classic_unread_only), onAction = { vm.setUnreadOnly(true) })
+                }
             }
 
             if (category == TAB_STARRED) {
@@ -236,6 +256,8 @@ fun InboxScreen(
                     onHorizontalDrag = { _, dx -> total += dx },
                 )
             } else Modifier
+            // A keyed LazyColumn keeps the old first row in view when a pinned or brand-new chat lands above it;
+            // when the user is at the top, follow the new first row.
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             // BUG-008. A keyed LazyColumn keeps the old first row in view when rows land above it (a pin, a new chat,
             // one back from Archived). Follow the top from the list's own layout, not from composition keys: the

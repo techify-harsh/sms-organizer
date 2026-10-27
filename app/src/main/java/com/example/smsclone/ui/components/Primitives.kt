@@ -105,9 +105,9 @@ fun SubHeader(title: String, onBack: () -> Unit, leading: (@Composable () -> Uni
 }
 
 @Composable
-fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+fun HeaderIcon(icon: ImageVector, description: String, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(Size.touch)) {
-        Icon(icon, contentDescription = description, tint = AppTheme.colors.text)
+        Icon(icon, contentDescription = description, tint = tint ?: AppTheme.colors.text)
     }
 }
 

@@ -325,4 +325,8 @@
     <string name="attach_note">The contact goes as a vCard in the text of the message. This app does not send MMS, so there is no file attachment; most phones still offer to save it.</string>
     <string name="attach_empty">No contact matches</string>
     <string name="attach_permission">Allow access to contacts to pick one</string>
+    <string name="settings_classic">Classic layout</string>
+    <string name="settings_classic_sub">Coloured top bar with Messages and Reminders, categories along the bottom</string>
+    <string name="classic_unread">%1$d unread in %2$s</string>
+    <string name="classic_unread_only">Unread only</string>
 </resources>
