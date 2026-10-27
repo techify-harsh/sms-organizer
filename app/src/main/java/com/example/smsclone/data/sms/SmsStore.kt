@@ -36,6 +36,12 @@ class SmsStore(private val context: Context) {
 
     fun all(): List<ProviderSms> = query(null, null, "${Sms.DATE} asc")
 
+    fun byIds(ids: List<Long>): List<ProviderSms> {
+        if (ids.isEmpty()) return emptyList()
+        val placeholders = ids.joinToString(",") { "?" }
+        return query("${Sms._ID} in ($placeholders)", ids.map { it.toString() }.toTypedArray(), null)
+    }
+
     fun unreadCountsByThread(): Map<Long, Int> {
         val out = HashMap<Long, Int>()
         context.contentResolver.query(
@@ -91,6 +97,21 @@ class SmsStore(private val context: Context) {
             "${Sms.THREAD_ID} in ($placeholders) and ${Sms.READ} = 0",
             threadIds.map { it.toString() }.toTypedArray(),
         )
+    }
+
+    fun deleteThreads(threadIds: List<Long>) {
+        if (threadIds.isEmpty()) return
+        val placeholders = threadIds.joinToString(",") { "?" }
+        context.contentResolver.delete(Sms.CONTENT_URI, "${Sms.THREAD_ID} in ($placeholders)", threadIds.map { it.toString() }.toTypedArray())
+    }
+
+    /** Flags the newest incoming message of each thread unread, so the thread shows as unread again. */
+    fun markLatestUnread(threadIds: List<Long>) {
+        for (t in threadIds) {
+            val latest = query("${Sms.THREAD_ID} = ? and ${Sms.TYPE} = ${Sms.MESSAGE_TYPE_INBOX}", arrayOf(t.toString()), "${Sms.DATE} desc").firstOrNull() ?: continue
+            val values = ContentValues().apply { put(Sms.READ, 0) }
+            context.contentResolver.update(uriFor(latest.id), values, null, null)
+        }
     }
 
     fun delete(ids: List<Long>) {

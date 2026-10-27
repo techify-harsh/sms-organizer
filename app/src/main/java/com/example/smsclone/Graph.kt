@@ -2,25 +2,37 @@ package com.example.smsclone
 
 import android.content.Context
 import com.example.smsclone.data.db.AppDatabase
+import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.SmsStore
 import com.example.smsclone.domain.ContactResolver
 import com.example.smsclone.domain.Inbound
 import com.example.smsclone.domain.Ingest
+import com.example.smsclone.domain.MessageActions
+import com.example.smsclone.domain.Search
 import com.example.smsclone.domain.SmsSender
+import com.example.smsclone.domain.ThreadActions
+import com.example.smsclone.domain.reminders.ReminderScheduler
+import com.example.smsclone.domain.reminders.Reminders
 import com.example.smsclone.notify.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** Hand-wired object graph. Small enough for milestone 1; swap for Hilt when the graph grows. */
+/** Hand-wired object graph. Still small enough to read in one screen; Hilt when WorkManager arrives. */
 object Graph {
     lateinit var appContext: Context
         private set
     lateinit var db: AppDatabase
         private set
+    lateinit var settings: Settings
+        private set
     lateinit var store: SmsStore
         private set
     lateinit var contacts: ContactResolver
+        private set
+    lateinit var scheduler: ReminderScheduler
+        private set
+    lateinit var reminders: Reminders
         private set
     lateinit var ingest: Ingest
         private set
@@ -30,6 +42,12 @@ object Graph {
         private set
     lateinit var inbound: Inbound
         private set
+    lateinit var threadActions: ThreadActions
+        private set
+    lateinit var messageActions: MessageActions
+        private set
+    lateinit var search: Search
+        private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -37,11 +55,17 @@ object Graph {
         if (this::db.isInitialized) return
         appContext = context.applicationContext
         db = AppDatabase.build(appContext)
+        settings = Settings(appContext)
         store = SmsStore(appContext)
         contacts = ContactResolver(appContext)
-        ingest = Ingest(appContext, db, store, contacts)
+        scheduler = ReminderScheduler(appContext)
+        reminders = Reminders(db, scheduler)
+        ingest = Ingest(appContext, db, store, contacts, reminders)
         notifier = Notifier(appContext)
         sender = SmsSender(appContext, store, ingest)
-        inbound = Inbound(store, ingest, notifier)
+        inbound = Inbound(store, ingest, notifier, settings)
+        threadActions = ThreadActions(db, store, notifier)
+        messageActions = MessageActions(appContext, db, store)
+        search = Search(db)
     }
 }

@@ -85,3 +85,50 @@ data class SenderRule(
     val createdBy: String, // user | builtin
     val createdAt: Long,
 )
+
+object ReminderType {
+    const val BILL = "bill"
+    const val ORDER = "order"
+    const val APPOINTMENT = "appointment"
+    const val EVENT = "event"
+    const val TRAVEL = "travel"
+    const val CUSTOM = "custom"
+}
+
+object ReminderStatus {
+    const val ACTIVE = "active"
+    const val DONE = "done"
+    const val DISMISSED = "dismissed"
+}
+
+/** One card on the Reminders tab. Extracted from an SMS by a parser, or typed in by the user (custom). */
+@Entity(
+    tableName = "reminders",
+    indices = [
+        Index(value = ["dedupeKey"], unique = true),
+        Index(value = ["status", "dueAt", "scheduledAt"]),
+        Index(value = ["sourceSmsId"]),
+    ],
+)
+data class Reminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val title: String,
+    val subtitle: String? = null,
+    val vendor: String? = null,
+    val amountPaise: Long? = null,
+    val currency: String = "INR",
+    val dueAt: Long? = null,
+    val scheduledAt: Long? = null,
+    val status: String = ReminderStatus.ACTIVE,
+    val sourceSmsId: Long? = null,
+    val sourceFamily: String? = null,
+    val actionLabel: String? = null,
+    val actionUrl: String? = null,
+    val parserId: String? = null,
+    val parserVersion: Int = 0,
+    val dedupeKey: String,
+    val notifiedAt: Long? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)

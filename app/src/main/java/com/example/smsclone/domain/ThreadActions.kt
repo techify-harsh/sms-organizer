@@ -1,0 +1,67 @@
+package com.example.smsclone.domain
+
+import com.example.smsclone.data.db.AppDatabase
+import com.example.smsclone.data.db.CategorySource
+import com.example.smsclone.data.db.SenderRule
+import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.notify.Notifier
+
+/** Everything the thread selection bar and the conversation menu can do to a sender family. */
+class ThreadActions(
+    private val db: AppDatabase,
+    private val store: SmsStore,
+    private val notifier: Notifier,
+) {
+    suspend fun move(families: List<String>, category: String, moveFuture: Boolean) {
+        val now = System.currentTimeMillis()
+        db.threads().setCategory(families, category, CategorySource.USER, now)
+        for (family in families) {
+            if (moveFuture) {
+                db.rules().upsert(SenderRule(pattern = family, matchType = "family", category = category, moveFuture = true, createdBy = "user", createdAt = now))
+            } else {
+                db.rules().deleteUserRule(family, "family")
+            }
+        }
+    }
+
+    suspend fun pin(families: List<String>, on: Boolean) = db.threads().setPinned(families, on, System.currentTimeMillis())
+
+    suspend fun mute(families: List<String>, on: Boolean) = db.threads().setMuted(families, on, System.currentTimeMillis())
+
+    suspend fun archive(families: List<String>, on: Boolean) = db.threads().setArchived(families, on, System.currentTimeMillis())
+
+    suspend fun block(families: List<String>, on: Boolean) {
+        db.threads().setBlocked(families, on, System.currentTimeMillis())
+        if (on) families.forEach { notifier.cancel(it) }
+    }
+
+    suspend fun markUnread(families: List<String>) {
+        val now = System.currentTimeMillis()
+        for (family in families) {
+            val latest = db.threads().byFamily(family).firstOrNull() ?: continue
+            store.markLatestUnread(listOf(latest.threadId))
+            db.threads().setUnread(latest.threadId, maxOf(1, latest.unreadCount), now)
+        }
+    }
+
+    suspend fun markRead(families: List<String>) {
+        val threads = db.threads().byFamilies(families)
+        store.markThreadsRead(threads.map { it.threadId })
+        val now = System.currentTimeMillis()
+        families.forEach { db.threads().markFamilyRead(it, now); notifier.cancel(it) }
+    }
+
+    /** Removes the family from the provider and from Room, reminders included. */
+    suspend fun delete(families: List<String>) {
+        val threads = db.threads().byFamilies(families)
+        val threadIds = threads.map { it.threadId }
+        if (threadIds.isEmpty()) return
+        val smsIds = db.messages().forThreads(threadIds).map { it.smsId }
+        store.deleteThreads(threadIds)
+        db.reminders().deleteForMessages(smsIds)
+        db.messages().deleteFts(smsIds)
+        db.messages().deleteForThreads(threadIds)
+        db.threads().delete(threadIds)
+        families.forEach { notifier.cancel(it) }
+    }
+}

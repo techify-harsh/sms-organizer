@@ -66,4 +66,5 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.datastore.preferences)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }

@@ -7,11 +7,13 @@ import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.db.CategorySource
 import com.example.smsclone.data.db.MessageFts
 import com.example.smsclone.data.db.MessageMeta
+import com.example.smsclone.data.db.Reminder
 import com.example.smsclone.data.db.SenderRule
 import com.example.smsclone.data.db.ThreadMeta
 import com.example.smsclone.data.sms.ProviderSms
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.domain.reminders.Reminders
 import java.security.MessageDigest
 
 /** Turns one provider row into Room rows: thread, message meta, FTS mirror. Idempotent per sms id. */
@@ -20,8 +22,9 @@ class Ingest(
     private val db: AppDatabase,
     private val store: SmsStore,
     private val contacts: ContactResolver,
+    private val reminders: Reminders,
 ) {
-    data class Result(val thread: ThreadMeta, val message: MessageMeta, val sms: ProviderSms, val isNew: Boolean)
+    data class Result(val thread: ThreadMeta, val message: MessageMeta, val sms: ProviderSms, val isNew: Boolean, val reminder: Reminder? = null)
 
     suspend fun ingest(smsId: Long): Result? {
         val sms = store.get(smsId) ?: return null
@@ -72,7 +75,8 @@ class Ingest(
             pinned = existing?.pinned ?: false,
             muted = existing?.muted ?: false,
             blocked = existing?.blocked ?: false,
-            archived = existing?.archived ?: false,
+            // A new incoming message brings an archived sender back to the inbox.
+            archived = if (inserted && sms.incoming) false else existing?.archived ?: false,
             lastMessageAt = maxOf(existing?.lastMessageAt ?: 0L, sms.date),
             unreadCount = (existing?.unreadCount ?: 0) + if (inserted && sms.incoming && !sms.read) 1 else 0,
             snippet = if (sms.date >= (existing?.lastMessageAt ?: 0L)) sms.body.take(160) else existing?.snippet ?: sms.body.take(160),
@@ -80,7 +84,10 @@ class Ingest(
             updatedAt = now,
         )
         db.threads().upsert(thread)
-        return Result(thread, meta, sms, inserted)
+        val reminder = if (inserted && sms.incoming && !thread.blocked) {
+            try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
+        } else null
+        return Result(thread, meta, sms, inserted, reminder)
     }
 
     /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */
