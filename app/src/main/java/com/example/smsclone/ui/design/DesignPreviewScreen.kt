@@ -27,6 +27,7 @@ import com.example.smsclone.ui.components.ChipItem
 import com.example.smsclone.ui.components.ColorSwatch
 import com.example.smsclone.ui.components.DateSeparator
 import com.example.smsclone.ui.components.EmptyState
+import com.example.smsclone.data.db.DeliveryStatus
 import com.example.smsclone.ui.components.MessageBubble
 import com.example.smsclone.ui.components.SubHeader
 import com.example.smsclone.ui.components.ThreadRow
@@ -77,6 +78,7 @@ fun DesignPreviewScreen(onBack: () -> Unit) {
                 DateSeparator("Today")
                 MessageBubble("Hey, are we still meeting at 7 tonight?", "6:12 PM   +919876543210", outgoing = false)
                 MessageBubble("Yes, see you there", "6:13 PM", outgoing = true)
+                MessageBubble("Landed safe", "6:14 PM", outgoing = true, delivery = DeliveryStatus.DELIVERED)
                 MessageBubble("Your code is 884421. Valid for 5 min.", "6:19 PM   VM-SBIINB", outgoing = false, otpCode = "884421", onCopyCode = {})
                 MessageBubble("This one did not go through", "", outgoing = true, failed = true, onRetry = {})
                 MessageBubble("On its way", "", outgoing = true, pending = true)

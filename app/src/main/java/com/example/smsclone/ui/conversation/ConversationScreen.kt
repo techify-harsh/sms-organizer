@@ -176,6 +176,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
                             outgoing = m.outgoing,
                             failed = m.failed,
                             pending = m.pending,
+                            delivery = m.delivery,
                             otpCode = m.otpCode,
                             starred = m.starred,
                             selected = m.smsId in selected,

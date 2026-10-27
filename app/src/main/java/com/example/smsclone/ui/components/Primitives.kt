@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.smsclone.R
+import com.example.smsclone.data.db.DeliveryStatus
 import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.AppType
 import com.example.smsclone.ui.theme.Size
@@ -296,6 +297,7 @@ fun MessageBubble(
     outgoing: Boolean,
     failed: Boolean = false,
     pending: Boolean = false,
+    delivery: String? = null,
     otpCode: String? = null,
     starred: Boolean = false,
     selected: Boolean = false,
@@ -348,13 +350,16 @@ fun MessageBubble(
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (starred) { StarMark(); Spacer(Modifier.width(Space.xs)) }
+            val notDelivered = delivery == DeliveryStatus.FAILED
             Text(
                 when {
                     failed -> stringRes(R.string.status_failed)
                     pending -> stringRes(R.string.status_sending)
+                    delivery == DeliveryStatus.DELIVERED -> stringRes(R.string.status_delivered).format(stamp)
+                    notDelivered -> stringRes(R.string.status_not_delivered).format(stamp)
                     else -> stamp
                 },
-                style = AppType.sm, color = if (failed) c.danger else c.textMuted,
+                style = AppType.sm, color = if (failed || notDelivered) c.danger else c.textMuted,
             )
         }
     }

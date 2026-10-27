@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.telephony.SmsManager
 import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.receivers.SmsDeliveredReceiver
 import com.example.smsclone.receivers.SmsSentReceiver
 
 /** Writes the outgoing SMS to the provider first (the default app owns that row), then hands it to the radio. */
@@ -25,6 +26,7 @@ class SmsSender(
         }
         val parts = manager.divideMessage(text)
         val sentIntents = ArrayList<PendingIntent>()
+        val deliveryIntents = ArrayList<PendingIntent>()
         parts.forEachIndexed { index, _ ->
             val intent = Intent(context, SmsSentReceiver::class.java)
                 .setAction("${SmsSentReceiver.ACTION_SENT}.$id.$index")
@@ -34,9 +36,18 @@ class SmsSender(
                 context, (id * 31 + index).toInt(), intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            // Mutable so the radio can fill in the report PDU; the intent is explicit, so nothing else can claim it.
+            val delivered = Intent(context, SmsDeliveredReceiver::class.java)
+                .setAction("${SmsDeliveredReceiver.ACTION_DELIVERED}.$id.$index")
+                .putExtra(SmsDeliveredReceiver.EXTRA_SMS_ID, id)
+                .putExtra(SmsDeliveredReceiver.EXTRA_LAST_PART, index == parts.lastIndex)
+            deliveryIntents += PendingIntent.getBroadcast(
+                context, (id * 31 + index).toInt(), delivered,
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         }
         try {
-            manager.sendMultipartTextMessage(address, null, parts, sentIntents, null)
+            manager.sendMultipartTextMessage(address, null, parts, sentIntents, deliveryIntents)
         } catch (e: Exception) {
             store.setType(id, android.provider.Telephony.Sms.MESSAGE_TYPE_FAILED)
         }

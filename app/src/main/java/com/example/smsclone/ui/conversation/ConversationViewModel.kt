@@ -31,6 +31,7 @@ data class MessageUi(
     val pending: Boolean,
     val otpCode: String?,
     val starred: Boolean,
+    val delivery: String? = null,
 )
 
 data class ConversationUi(
@@ -147,6 +148,7 @@ class ConversationViewModel(val family: String) : ViewModel() {
                 pending = sms.type == Sms.MESSAGE_TYPE_OUTBOX || sms.type == Sms.MESSAGE_TYPE_QUEUED,
                 otpCode = meta?.otpCode,
                 starred = meta?.starred ?: false,
+                delivery = meta?.delivery,
             )
         }
         return ConversationUi(

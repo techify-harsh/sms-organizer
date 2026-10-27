@@ -90,5 +90,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".receivers.SmsSentReceiver" android:exported="false" />
+        <!-- Delivery reports for our own sends; reached only through our explicit PendingIntent. -->
+        <receiver android:name=".receivers.SmsDeliveredReceiver" android:exported="false" />
     </application>
 </manifest>

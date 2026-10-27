@@ -56,6 +56,7 @@ class Ingest(
             isOtp = otp != null,
             otpCode = otp,
             bodyHash = hash(sms.body),
+            delivery = if (sms.incoming) null else Delivery.fromProviderStatus(sms.status),
             createdAt = now,
         )
         val inserted = db.messages().insertIgnore(meta) != -1L

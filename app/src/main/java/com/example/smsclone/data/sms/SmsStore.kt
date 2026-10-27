@@ -15,6 +15,7 @@ data class ProviderSms(
     val date: Long,
     val type: Int, // Sms.MESSAGE_TYPE_INBOX / SENT / OUTBOX / FAILED
     val read: Boolean,
+    val status: Int = Sms.STATUS_NONE, // delivery report: STATUS_COMPLETE / PENDING / FAILED, NONE when never asked
 ) {
     val incoming: Boolean get() = type == Sms.MESSAGE_TYPE_INBOX
 }
@@ -23,7 +24,7 @@ data class ProviderSms(
 class SmsStore(private val context: Context) {
 
     private val projection = arrayOf(
-        Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ,
+        Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS,
     )
 
     fun get(id: Long): ProviderSms? = query("${Sms._ID} = ?", arrayOf(id.toString()), null).firstOrNull()
@@ -83,6 +84,12 @@ class SmsStore(private val context: Context) {
         return uri.lastPathSegment?.toLongOrNull()
     }
 
+    /** The delivery report column, so another SMS app (or a re-sync after a schema change) sees it too. */
+    fun setStatus(id: Long, status: Int) {
+        val values = ContentValues().apply { put(Sms.STATUS, status) }
+        context.contentResolver.update(uriFor(id), values, null, null)
+    }
+
     fun setType(id: Long, type: Int) {
         val values = ContentValues().apply { put(Sms.TYPE, type) }
         context.contentResolver.update(uriFor(id), values, null, null)
@@ -137,6 +144,7 @@ class SmsStore(private val context: Context) {
             val iDate = c.getColumnIndexOrThrow(Sms.DATE)
             val iType = c.getColumnIndexOrThrow(Sms.TYPE)
             val iRead = c.getColumnIndexOrThrow(Sms.READ)
+            val iStatus = c.getColumnIndexOrThrow(Sms.STATUS)
             while (c.moveToNext()) {
                 out += ProviderSms(
                     id = c.getLong(iId),
@@ -146,6 +154,7 @@ class SmsStore(private val context: Context) {
                     date = c.getLong(iDate),
                     type = c.getInt(iType),
                     read = c.getInt(iRead) == 1,
+                    status = if (c.isNull(iStatus)) Sms.STATUS_NONE else c.getInt(iStatus),
                 )
             }
         }

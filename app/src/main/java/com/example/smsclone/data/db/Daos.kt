@@ -119,6 +119,9 @@ interface MessageDao {
     @Query("update messages_meta set starred = :on where smsId in (:ids)")
     suspend fun setStarred(ids: List<Long>, on: Boolean)
 
+    @Query("update messages_meta set delivery = :state where smsId = :smsId")
+    suspend fun setDelivery(smsId: Long, state: String): Int
+
     @Query("update messages_meta set parserVersion = :version where smsId = :smsId")
     suspend fun setParserVersion(smsId: Long, version: Int)
 

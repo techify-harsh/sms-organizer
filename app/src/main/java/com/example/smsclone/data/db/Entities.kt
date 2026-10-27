@@ -45,6 +45,12 @@ data class ThreadMeta(
     val updatedAt: Long,
 )
 
+/** What the network said about an outgoing SMS. Null until a report arrives (or when the carrier never sends one). */
+object DeliveryStatus {
+    const val DELIVERED = "delivered"
+    const val FAILED = "failed"
+}
+
 @Entity(
     tableName = "messages_meta",
     indices = [
@@ -65,6 +71,7 @@ data class MessageMeta(
     val otpCode: String? = null,
     val parserVersion: Int = 0,
     val bodyHash: String,
+    val delivery: String? = null, // DeliveryStatus, outgoing only
     val createdAt: Long,
 )
 
