@@ -43,6 +43,11 @@ android {
         // MigrationTest reads the exported Room schemas.
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
+    lint {
+        // S01: five languages translate the inbox, chips, settings rows and notifications only; the rest falls back
+        // to English on purpose (build-log, milestone 4).
+        disable += "MissingTranslation"
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

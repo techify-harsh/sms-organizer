@@ -329,4 +329,6 @@
     <string name="settings_classic_sub">Coloured top bar with Messages and Reminders, categories along the bottom</string>
     <string name="classic_unread">%1$d unread in %2$s</string>
     <string name="classic_unread_only">Unread only</string>
+    <string name="general_language">App language</string>
+    <string name="language_system">Phone\'s language</string>
 </resources>
