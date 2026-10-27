@@ -47,7 +47,7 @@ import com.example.smsclone.ui.settings.GeneralSettingsScreen
 import com.example.smsclone.ui.settings.MessageRulesScreen
 import com.example.smsclone.ui.settings.SwipeSettingsScreen
 import com.example.smsclone.ui.settings.BackupScreen
-import com.example.smsclone.ui.settings.FirstRunRestoreScreen
+import com.example.smsclone.ui.settings.FirstRunFlow
 import com.example.smsclone.ui.reminders.NewReminderScreen
 import com.example.smsclone.ui.conversation.QuickRepliesScreen
 import com.example.smsclone.ui.conversation.QuickRepliesViewModel
@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
                 val fam = Uri.decode(entry.arguments?.getString("family").orEmpty()).ifBlank { null }
                 NewReminderScreen(initialSmsId = smsId, initialFamily = fam, onBack = { nav.popBackStack() })
             }
-            composable("firstrun") { FirstRunRestoreScreen(onDone = { nav.popBackStack() }) }
+            composable("firstrun") { FirstRunFlow(onDone = { nav.popBackStack() }) }
             composable("settings/notifications") {
                 val vm: NotificationSettingsViewModel = viewModel()
                 NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() })

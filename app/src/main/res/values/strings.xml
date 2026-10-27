@@ -331,4 +331,9 @@
     <string name="classic_unread_only">Unread only</string>
     <string name="general_language">App language</string>
     <string name="language_system">Phone\'s language</string>
+    <string name="pitch_one_title">Sorted before you look</string>
+    <string name="pitch_one_body">People, Updates and Offers each get their own tab. Codes, bills and bookings are pulled out so you do not have to dig.</string>
+    <string name="pitch_two_title">Stays on this phone</string>
+    <string name="pitch_two_body">Sorting happens on the device. No account, no server, no ads. Backups go only where you put them.</string>
+    <string name="pitch_page">Page %1$d of %2$d</string>
 </resources>

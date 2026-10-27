@@ -51,10 +51,17 @@ class Harness(val rule: AppRule) {
             rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
                 rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty()
         }
-        if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
-            rule.onNodeWithText("Skip").performClick()
-            rule.waitUntil(timeoutMillis = 15_000) { rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
+        // A fresh first run has two Skips: the pitch pages (S02), then the backup check (S02b).
+        repeat(2) {
+            if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithText("Skip").performClick()
+                rule.waitUntil(timeoutMillis = 15_000) {
+                    rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
+                        rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
         }
+        rule.waitUntil(timeoutMillis = 15_000) { rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
         tab("People").performClick()
         rule.waitForIdle()
     }
