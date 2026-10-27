@@ -19,6 +19,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import com.example.smsclone.data.settings.SwipeAction
 import com.example.smsclone.ui.settings.swipeLabel
 import androidx.compose.material.icons.filled.Delete
@@ -235,21 +236,30 @@ fun InboxScreen(
                     onHorizontalDrag = { _, dx -> total += dx },
                 )
             } else Modifier
-            // A keyed LazyColumn keeps the old first row in view when a pinned or brand-new chat lands above it;
-            // when the user is at the top, follow the new first row.
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-            val firstKey = rows.firstOrNull()?.family
-            androidx.compose.runtime.LaunchedEffect(firstKey) {
-                if (firstKey == null) return@LaunchedEffect
-                // Wait one frame so the list has re-anchored on the new data; checked earlier, the old first row
-                // still reads as index 0 and the new one stays above the fold.
-                androidx.compose.runtime.withFrameNanos { }
-                if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+            // BUG-008. A keyed LazyColumn keeps the old first row in view when rows land above it (a pin, a new chat,
+            // one back from Archived). Follow the top from the list's own layout, not from composition keys: the
+            // list measures every version of the data, while this screen can skip a short-lived one (archived, then
+            // back a moment later) and see "same first row" while the list has re-anchored below it.
+            // Only the user's own scrolling decides whether to follow; a re-anchor moves the index with no scroll.
+            var followTop by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+            androidx.compose.runtime.LaunchedEffect(listState) {
+                var wasScrolling = false
+                androidx.compose.runtime.snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }
+                    .collect { (scrolling, index) ->
+                        when {
+                            scrolling -> wasScrolling = true
+                            wasScrolling -> { wasScrolling = false; followTop = index == 0 }
+                            // The re-anchor is seen from inside the measure pass; requestScrollToItem is the call that
+                            // is safe there (scrollToItem throws), and it lands on the next remeasure.
+                            followTop && index != 0 -> listState.requestScrollToItem(0)
+                        }
+                    }
             }
             if (rows.isEmpty()) {
                 EmptyState(stringResource(emptyText), Modifier.fillMaxSize().then(tabSwipe))
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(tabSwipe)) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(tabSwipe).testTag("inbox-list")) {
                     items(rows, key = { it.family }) { row ->
                         val rowContent: @Composable () -> Unit = {
                             SelectableThreadRow(

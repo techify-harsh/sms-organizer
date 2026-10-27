@@ -1,11 +1,19 @@
 package com.example.smsclone.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.smsclone.Graph
+import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.sms.SenderNormalizer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import com.example.smsclone.ui.MainActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,6 +90,60 @@ class F08SenderFlagsTest {
         h.receive(number, "I am back")
         assertFalse(h.thread(number)!!.archived)
         h.waitForDescription("$name, I am back", substring = true)
+    }
+
+    /** The row is composed, on screen, and its top is the list's top: the first row, not one above the fold. */
+    private fun waitOnTop(name: String, what: String) = h.waitFor(5_000, what) {
+        val list = rule.onAllNodes(hasTestTag("inbox-list")).fetchSemanticsNodes().firstOrNull() ?: return@waitFor false
+        val row = h.rows(name).fetchSemanticsNodes().firstOrNull() ?: return@waitFor false
+        abs(row.boundsInRoot.top - list.boundsInRoot.top) < 2f
+    }
+
+    /** BUG-008: archive the newest chat, bring it back from Archived (and by a new message), ten times over a list longer than the screen. */
+    @Test
+    fun f08_e2_restoredChatIsTheFirstRowTenTimes() {
+        val now = System.currentTimeMillis()
+        for (i in 1..12) h.receive(h.number("81${i.toString().padStart(2, '0')}"), "filler $i", at = now - 60_000L * (i + 1))
+        val number = h.number("8100")
+        val name = SenderNormalizer.displayPhone(number)
+        h.receive(number, "loop start")
+        waitOnTop(name, "on top before the loop")
+
+        repeat(10) { i ->
+            select(name)
+            h.openMenu()
+            h.menuItem("Archive")
+            h.waitFor(10_000, "archived $i") { h.thread(number)?.archived == true }
+            h.waitGone("$name,")
+
+            h.openMenu()
+            h.menuItem("Archived")
+            h.waitForDescription("$name,")
+            select(name)
+            h.button("Move to inbox").performClick()
+            h.waitFor(10_000, "restored $i") { h.thread(number)?.archived == false }
+            h.back()
+            assertEquals("the restored chat is the first People row in Room", h.family(number), runBlocking { Graph.db.threads().observeByCategory(Category.PERSONAL).first().first().senderFamily })
+            waitOnTop(name, "on top after restore $i")
+
+            // The original report: archived, then a new message brings it back while the list sits at the top.
+            select(name)
+            h.openMenu()
+            h.menuItem("Archive")
+            h.waitFor(10_000, "archived for arrival $i") { h.thread(number)?.archived == true }
+            h.waitGone("$name,")
+            h.receive(number, "back again $i")
+            waitOnTop(name, "on top after arrival $i")
+        }
+
+        // A user who scrolled down is left where they are: no follow without being at the top.
+        rule.onNode(hasTestTag("inbox-list")).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        h.waitGone("$name,")
+        h.receive(number, "while scrolled down")
+        rule.waitForIdle()
+        Thread.sleep(1_000)
+        assertEquals("no jump to the top while scrolled down", 0, h.rows(name).fetchSemanticsNodes().size)
     }
 
     @Test
