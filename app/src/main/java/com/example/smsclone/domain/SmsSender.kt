@@ -18,7 +18,8 @@ class SmsSender(
     suspend fun send(address: String, body: String): Long? {
         val text = body.trim()
         if (text.isEmpty() || address.isBlank()) return null
-        val id = store.insertOutgoing(address, text, System.currentTimeMillis()) ?: return null
+        val sentAt = System.currentTimeMillis()
+        val id = store.insertOutgoing(address, text, sentAt) ?: return null
         val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(SmsManager::class.java)
         } else {
@@ -41,6 +42,7 @@ class SmsSender(
                 .setAction("${SmsDeliveredReceiver.ACTION_DELIVERED}.$id.$index")
                 .putExtra(SmsDeliveredReceiver.EXTRA_SMS_ID, id)
                 .putExtra(SmsDeliveredReceiver.EXTRA_LAST_PART, index == parts.lastIndex)
+                .putExtra(SmsDeliveredReceiver.EXTRA_SENT_AT, sentAt)
             deliveryIntents += PendingIntent.getBroadcast(
                 context, (id * 31 + index).toInt(), delivered,
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

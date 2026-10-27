@@ -22,7 +22,10 @@ class SmsDeliveredReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Graph.scope.launch {
             try {
-                handle(id, result, intent.getByteArrayExtra("pdu"), intent.getStringExtra("format"), intent.getBooleanExtra(EXTRA_LAST_PART, true))
+                handle(
+                    id, result, intent.getByteArrayExtra("pdu"), intent.getStringExtra("format"), intent.getBooleanExtra(EXTRA_LAST_PART, true),
+                    sentAt = intent.getLongExtra(EXTRA_SENT_AT, -1L).takeIf { it > 0 },
+                )
             } finally {
                 pending.finish()
             }
@@ -33,12 +36,17 @@ class SmsDeliveredReceiver : BroadcastReceiver() {
         const val ACTION_DELIVERED = "com.example.smsclone.SMS_DELIVERED"
         const val EXTRA_SMS_ID = "sms_id"
         const val EXTRA_LAST_PART = "last_part"
+        const val EXTRA_SENT_AT = "sent_at"
 
         /**
          * Writes one report to the provider's status column and to messages_meta. A long SMS counts as delivered
          * when its last part is; any part failing marks the whole message. Returns the state written, or null.
+         *
+         * A report can arrive after its message was deleted, and the provider reuses the highest `_id` once that row
+         * is gone; [sentAt] (the row's date when it was sent) keeps a late report off whatever message took the id.
          */
-        suspend fun handle(smsId: Long, resultCode: Int, pdu: ByteArray?, format: String?, lastPart: Boolean = true): String? {
+        suspend fun handle(smsId: Long, resultCode: Int, pdu: ByteArray?, format: String?, lastPart: Boolean = true, sentAt: Long? = null): String? {
+            if (sentAt != null && Graph.store.get(smsId)?.date != sentAt) return null
             val status = pdu?.let { runCatching { SmsMessage.createFromPdu(it, format)?.status }.getOrNull() }
             val state = Delivery.state(resultCode, status) ?: return null
             if (state == DeliveryStatus.DELIVERED && !lastPart) return null

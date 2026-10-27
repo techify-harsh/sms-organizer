@@ -1,5 +1,7 @@
 package com.example.smsclone.e2e
 
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,6 +42,10 @@ class F10ScheduleTest {
         h.waitForText("Done"); rule.onNodeWithText("Done").performClick()
         h.waitForText("Scheduled for", substring = true)
         h.textField(0).performTextInput(body)
+        // The button is disabled until the composer has recomposed with the text; a click before that is lost.
+        h.waitFor(5_000, "schedule button enabled") {
+            rule.onAllNodes(hasContentDescription("Schedule the message") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
         h.button("Schedule the message").performClick()
     }
 

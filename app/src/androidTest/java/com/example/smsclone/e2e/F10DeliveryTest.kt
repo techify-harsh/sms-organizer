@@ -50,7 +50,9 @@ class F10DeliveryTest {
         h.waitForText("Landed, all good")
         h.waitForText("Ping me when you land")
         assertNull(meta(id)?.delivery)
-        assertTrue("no Delivered stamp before the report", rule.onAllNodes(androidx.compose.ui.test.hasText("Delivered ·", substring = true)).fetchSemanticsNodes().isEmpty())
+        val early = rule.onAllNodes(androidx.compose.ui.test.hasText("Delivered ·", substring = true)).fetchSemanticsNodes()
+        if (early.isNotEmpty()) h.screenshot("F10-H4-early-delivered")
+        assertTrue("no Delivered stamp before the report: ${early.map { it.config }} rows=${h.providerRows(number).map { it.id to it.body }}", early.isEmpty())
 
         // A part that is not the last one changes nothing; the last part's report marks the message.
         assertNull(runBlocking { SmsDeliveredReceiver.handle(id, Activity.RESULT_OK, null, null, lastPart = false) })
@@ -73,6 +75,20 @@ class F10DeliveryTest {
         assertEquals(DeliveryStatus.FAILED, meta(id)?.delivery)
         assertEquals(Sms.STATUS_FAILED, Graph.store.get(id)?.status)
         h.waitForText("Not delivered", substring = true)
+    }
+
+    /** BUG-009: a late report for a deleted message must not land on the message that reused its provider id. */
+    @Test
+    fun f10_e5_lateReportForAReusedIdIsIgnored() {
+        val number = h.number("2304")
+        h.receive(number, "Did it arrive?")
+        val id = sentRow(number, "Sent after the old one was deleted")
+        val date = Graph.store.get(id)!!.date
+        assertNull(runBlocking { SmsDeliveredReceiver.handle(id, Activity.RESULT_OK, null, null, sentAt = date - 60_000) })
+        assertNull(meta(id)?.delivery)
+        assertEquals(Sms.STATUS_NONE, Graph.store.get(id)?.status)
+        assertEquals(DeliveryStatus.DELIVERED, runBlocking { SmsDeliveredReceiver.handle(id, Activity.RESULT_OK, null, null, sentAt = date) })
+        assertEquals(DeliveryStatus.DELIVERED, meta(id)?.delivery)
     }
 
     /** The real wiring: SmsSender passes delivery intents, and the emulator radio answers with a report. */
