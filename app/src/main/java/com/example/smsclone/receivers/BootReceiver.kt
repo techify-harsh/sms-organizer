@@ -13,7 +13,7 @@ class BootReceiver : BroadcastReceiver() {
         Graph.init(context)
         val pending = goAsync()
         Graph.scope.launch {
-            try { Graph.reminders.rescheduleAll() } finally { pending.finish() }
+            try { Graph.reminders.rescheduleAll(); Graph.scheduledSender.rearmAll() } finally { pending.finish() }
         }
     }
 }

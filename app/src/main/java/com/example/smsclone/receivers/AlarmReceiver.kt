@@ -11,6 +11,14 @@ import kotlinx.coroutines.launch
 /** A reminder's time has come: show its notification if it is still active. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_SEND_SCHEDULED) {
+            val sid = intent.getLongExtra(EXTRA_SCHEDULED_ID, -1L)
+            if (sid < 0) return
+            Graph.init(context)
+            val pending = goAsync()
+            Graph.scope.launch { try { Graph.scheduledSender.fire(sid) } finally { pending.finish() } }
+            return
+        }
         if (intent.action != ACTION_REMINDER) return
         val id = intent.getLongExtra(EXTRA_REMINDER_ID, -1L)
         Log.i("AlarmReceiver", "fired for reminder $id")
@@ -35,5 +43,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REMINDER = "com.example.smsclone.REMINDER_DUE"
         const val EXTRA_REMINDER_ID = "reminder_id"
+        const val ACTION_SEND_SCHEDULED = "com.example.smsclone.SEND_SCHEDULED"
+        const val EXTRA_SCHEDULED_ID = "scheduled_id"
     }
 }

@@ -32,10 +32,13 @@ class Reminders(
                 createdAt = existing?.createdAt ?: now,
                 notifiedAt = existing?.notifiedAt,
             )
-        val id = db.reminders().upsert(row).let { if (it > 0) it else row.id }
+        // A delivered order closes its card instead of keeping it on the list.
+        val closed = found.type == com.example.smsclone.data.db.ReminderType.ORDER && com.example.smsclone.domain.parse.OrderParser.isClosed(sms.body)
+        val toSave = if (closed) row.copy(status = ReminderStatus.DONE) else row
+        val id = db.reminders().upsert(toSave).let { if (it > 0) it else toSave.id }
         db.messages().setParserVersion(sms.id, ParserRegistry.VERSION)
         val saved = db.reminders().get(id) ?: return null
-        if (saved.status == ReminderStatus.ACTIVE) scheduler.schedule(saved)
+        if (saved.status == ReminderStatus.ACTIVE) scheduler.schedule(saved) else scheduler.cancel(saved.id)
         return saved
     }
 
@@ -62,6 +65,27 @@ class Reminders(
     suspend fun setStatus(id: Long, status: String) {
         db.reminders().setStatus(id, status, System.currentTimeMillis())
         if (status != ReminderStatus.ACTIVE) scheduler.cancel(id) else db.reminders().get(id)?.let { scheduler.schedule(it) }
+    }
+
+    /** A reminder the user typed in (S18). */
+    suspend fun createCustom(name: String, description: String?, at: Long, smsId: Long?, family: String?): Reminder {
+        val now = System.currentTimeMillis()
+        val row = Reminder(
+            type = com.example.smsclone.data.db.ReminderType.CUSTOM,
+            title = name.trim(),
+            subtitle = description?.trim()?.ifBlank { null },
+            scheduledAt = at,
+            dueAt = at,
+            sourceSmsId = smsId,
+            sourceFamily = family,
+            dedupeKey = "custom:$now",
+            createdAt = now,
+            updatedAt = now,
+        )
+        val id = db.reminders().upsert(row)
+        val saved = db.reminders().get(id)!!
+        scheduler.schedule(saved)
+        return saved
     }
 
     suspend fun rescheduleAll() {

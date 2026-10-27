@@ -14,6 +14,12 @@ import kotlinx.coroutines.launch
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Graph.init(context)
+        if (intent.action == ACTION_REMINDER_DONE) {
+            val rid = intent.getLongExtra(EXTRA_REMINDER_ID, -1L)
+            NotificationManagerCompat.from(context).cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0))
+            if (rid >= 0) async { Graph.reminders.setStatus(rid, com.example.smsclone.data.db.ReminderStatus.DONE) }
+            return
+        }
         val family = intent.getStringExtra(EXTRA_FAMILY) ?: return
         val address = intent.getStringExtra(EXTRA_ADDRESS) ?: family
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
@@ -61,6 +67,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_MARK_READ = "com.example.smsclone.MARK_READ"
         const val ACTION_COPY = "com.example.smsclone.COPY_CODE"
         const val ACTION_DELETE = "com.example.smsclone.DELETE_SMS"
+        const val ACTION_REMINDER_DONE = "com.example.smsclone.REMINDER_DONE"
+        const val EXTRA_REMINDER_ID = "reminder_id"
         const val EXTRA_FAMILY = "family"
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_CODE = "code"

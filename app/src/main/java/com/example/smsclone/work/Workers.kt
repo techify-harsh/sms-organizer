@@ -1,0 +1,82 @@
+package com.example.smsclone.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.example.smsclone.Graph
+import com.example.smsclone.data.db.Category
+import com.example.smsclone.data.settings.AutoBackup
+import java.util.concurrent.TimeUnit
+
+/** S09: deletes old OTP, promotional and blocked messages once a day, per the Message rules settings. */
+class RetentionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Graph.init(applicationContext)
+        Retention.run()
+        return Result.success()
+    }
+}
+
+object Retention {
+    /** Returns how many messages were deleted. Public so Settings can run it on demand. */
+    suspend fun run(now: Long = System.currentTimeMillis()): Int {
+        val p = Graph.settings.prefsNow()
+        val db = Graph.db
+        val threads = db.threads().all()
+        val ids = LinkedHashSet<Long>()
+        fun cutoff(days: Int) = now - days * 86_400_000L
+        if (p.deleteOtpAfterDays > 0) {
+            val c = cutoff(p.deleteOtpAfterDays)
+            db.messages().forThreads(threads.map { it.threadId }).filter { it.isOtp && !it.starred && it.receivedAt < c }.forEach { ids += it.smsId }
+        }
+        if (p.deletePromoAfterDays > 0) {
+            val c = cutoff(p.deletePromoAfterDays)
+            val promo = threads.filter { it.category == Category.PROMOTIONS }.map { it.threadId }
+            db.messages().forThreads(promo).filter { !it.starred && it.receivedAt < c }.forEach { ids += it.smsId }
+        }
+        if (p.deleteBlockedAfterDays > 0) {
+            val c = cutoff(p.deleteBlockedAfterDays)
+            val blocked = threads.filter { it.blocked }.map { it.threadId }
+            db.messages().forThreads(blocked).filter { !it.starred && it.receivedAt < c }.forEach { ids += it.smsId }
+        }
+        if (ids.isEmpty()) return 0
+        Graph.messageActions.delete(ids.toList())
+        return ids.size
+    }
+}
+
+/** S08: writes a backup file into the folder the user picked, daily or weekly, and keeps the last three. */
+class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Graph.init(applicationContext)
+        val p = Graph.settings.prefsNow()
+        if (p.autoBackup == AutoBackup.OFF || p.backupFolderUri.isBlank()) return Result.success()
+        return try {
+            Graph.backup.backupToFolder(android.net.Uri.parse(p.backupFolderUri))
+            Result.success()
+        } catch (e: Exception) {
+            Result.retry()
+        }
+    }
+}
+
+object Jobs {
+    private const val RETENTION = "retention"
+    private const val AUTO_BACKUP = "auto_backup"
+
+    fun scheduleRetention(context: Context) {
+        val req = PeriodicWorkRequestBuilder<RetentionWorker>(1, TimeUnit.DAYS).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(RETENTION, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    fun scheduleAutoBackup(context: Context, mode: String) {
+        val wm = WorkManager.getInstance(context)
+        if (mode == AutoBackup.OFF) { wm.cancelUniqueWork(AUTO_BACKUP); return }
+        val days = if (mode == AutoBackup.DAILY) 1L else 7L
+        val req = PeriodicWorkRequestBuilder<AutoBackupWorker>(days, TimeUnit.DAYS).build()
+        wm.enqueueUniquePeriodicWork(AUTO_BACKUP, ExistingPeriodicWorkPolicy.UPDATE, req)
+    }
+}

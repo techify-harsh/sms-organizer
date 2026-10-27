@@ -31,6 +31,26 @@ class ReminderScheduler(private val context: Context) {
         for (slot in 0..1) alarms.cancel(pending(id, slot))
     }
 
+    /** Scheduled SMS share the alarm plumbing; their request codes live in a separate range. */
+    fun scheduleSms(id: Long, at: Long) {
+        val pi = pendingSms(id)
+        try {
+            if (canScheduleExact()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        } catch (e: SecurityException) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+        Log.i(TAG, "scheduled sms $id at ${java.util.Date(at)}")
+    }
+
+    fun cancelSms(id: Long) = alarms.cancel(pendingSms(id))
+
+    private fun pendingSms(id: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (0x10000000L + id % 0x0fffffff).toInt(),
+        Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_SEND_SCHEDULED).putExtra(AlarmReceiver.EXTRA_SCHEDULED_ID, id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     fun canScheduleExact(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
 
@@ -40,6 +60,7 @@ class ReminderScheduler(private val context: Context) {
             listOf(at(due - 86_400_000L, 9), at(due, 9))
         }
         ReminderType.CUSTOM -> listOfNotNull(r.scheduledAt)
+        ReminderType.ORDER -> listOfNotNull(r.dueAt?.let { at(it, 9) })
         else -> listOfNotNull(r.dueAt?.let { it - 3 * 3_600_000L })
     }
 

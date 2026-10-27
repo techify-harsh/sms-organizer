@@ -34,7 +34,9 @@ class Notifier(private val context: Context) {
         val sms = result.sms
         val id = idFor(thread.senderFamily)
         val otp = result.message.otpCode
-        val bill = result.reminder?.takeIf { it.type == ReminderType.BILL }
+        val card = result.reminder?.takeIf { it.status == com.example.smsclone.data.db.ReminderStatus.ACTIVE }
+        val bill = card?.takeIf { it.type == ReminderType.BILL }
+        val other = card?.takeIf { it.type != ReminderType.BILL }
 
         val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -67,6 +69,9 @@ class Notifier(private val context: Context) {
             }
             bill != null -> {
                 billContent(builder, bill, sms.body, thread, id)
+            }
+            other != null -> {
+                reminderContent(builder, other, sms.body, thread, id)
             }
             else -> {
                 val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
@@ -106,8 +111,30 @@ class Notifier(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
         val thread = ThreadMeta(0, family ?: "", r.vendor ?: r.title, family ?: "", Category.TRANSACTIONS, "default", lastMessageAt = 0, snippet = "", createdAt = 0, updatedAt = 0)
-        billContent(builder, r, sourceBody ?: "", thread, id)
+        if (r.type == ReminderType.BILL) billContent(builder, r, sourceBody ?: "", thread, id) else reminderContent(builder, r, sourceBody ?: "", thread, id)
         NotificationManagerCompat.from(context).notify(id, builder.build())
+    }
+
+    /** Orders (S30c "Arriving"), appointments, events, travel and custom reminders. */
+    private fun reminderContent(builder: NotificationCompat.Builder, r: Reminder, body: String, thread: ThreadMeta, id: Int) {
+        val whenLine = r.dueAt?.let { if (r.type == ReminderType.ORDER) context.getString(R.string.reminder_arriving, TimeText.dateLabel(it)) else TimeText.dateTime(it) }
+        val title = if (r.type == ReminderType.CUSTOM) context.getString(R.string.notif_custom_title, r.title) else r.title
+        val line2 = listOfNotNull(whenLine, r.subtitle).joinToString(" · ")
+        builder.setContentTitle(title)
+            .setContentText(line2)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isBlank()) line2 else "$line2\n$body"))
+            .setChannelId(CHANNEL_REMINDERS)
+        val url = r.actionUrl
+        if (url != null) {
+            val label = r.actionLabel ?: context.getString(R.string.action_open)
+            val view = PendingIntent.getActivity(context, id * 11 + 7, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            builder.addAction(0, label, view)
+        }
+        val done = Intent(context, NotificationActionReceiver::class.java)
+            .setAction(NotificationActionReceiver.ACTION_REMINDER_DONE)
+            .putExtra(NotificationActionReceiver.EXTRA_REMINDER_ID, r.id)
+            .putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, id)
+        builder.addAction(0, context.getString(R.string.action_done), PendingIntent.getBroadcast(context, id * 11 + 8, done, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
     private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, body: String, thread: ThreadMeta, id: Int) {
