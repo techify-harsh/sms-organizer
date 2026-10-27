@@ -1,0 +1,126 @@
+package com.example.smsclone.e2e
+
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.smsclone.Graph
+import com.example.smsclone.data.settings.DefaultFolder
+import com.example.smsclone.data.settings.FontSize
+import com.example.smsclone.data.settings.ThemeName
+import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.ui.MainActivity
+import com.example.smsclone.ui.TimeText
+import com.example.smsclone.ui.inbox.InboxViewModel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** S26 General, S12 themes, S02b first run. */
+@RunWith(AndroidJUnit4::class)
+class F26SettingsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private lateinit var h: Harness
+
+    @Before fun setUp() { h = Harness(rule) }
+    @After fun tearDown() {
+        runBlocking {
+            Graph.settings.setSignature(""); Graph.settings.setDefaultFolder(DefaultFolder.LAST); Graph.settings.setLastFolder("personal")
+            Graph.settings.setFontSize(FontSize.NORMAL); Graph.settings.setUse24h(false); Graph.settings.setUseSystemTheme(true); Graph.settings.setTheme(ThemeName.CLASSIC)
+            Graph.settings.setFirstRunDone(true)
+        }
+        h.cleanup()
+    }
+
+    @Test
+    fun gn_h1_signatureIsAppendedToTypedMessages() {
+        runBlocking { Graph.settings.setSignature("- sent from the clone") }
+        val number = h.number("2601")
+        val name = SenderNormalizer.displayPhone(number)
+        h.receive(number, "hi")
+        h.openThread(name)
+        h.textField(0).performTextInput("With a signature")
+        h.button("Send $name").performClick()
+        h.waitFor(15_000, "signed") { h.providerRows(number).any { !it.incoming && it.body == "With a signature\n- sent from the clone" } }
+    }
+
+    @Test
+    fun gn_h2_openOnPicksTheStartTab() {
+        runBlocking { Graph.settings.setDefaultFolder("promotions") }
+        val vm = InboxViewModel()
+        h.waitFor(5_000, "start tab") { vm.category.value == "promotions" }
+        runBlocking { Graph.settings.setDefaultFolder(DefaultFolder.LAST); Graph.settings.setLastFolder("transactions") }
+        val vm2 = InboxViewModel()
+        h.waitFor(5_000, "last tab") { vm2.category.value == "transactions" }
+    }
+
+    @Test
+    fun gn_h3_twentyFourHourClockChangesStamps() {
+        runBlocking { Graph.settings.setUse24h(true) }
+        h.waitFor(5_000, "flag") { TimeText.use24h }
+        val number = h.number("2603")
+        val name = SenderNormalizer.displayPhone(number)
+        h.receive(number, "what time is it")
+        h.openThread(name)
+        h.waitForText("what time is it")
+        val stamps = rule.onAllNodes(androidx.compose.ui.test.hasText(":", substring = true)).fetchSemanticsNodes()
+        assertTrue(stamps.isNotEmpty())
+        assertTrue(TimeText.clock(System.currentTimeMillis()).matches(Regex("\\d{2}:\\d{2}")))
+    }
+
+    @Test
+    fun gn_h4_generalScreenDialogs() {
+        h.openSettings()
+        rule.onNodeWithText("General").performScrollTo().performClick()
+        h.waitForText("Signature")
+        h.assertClickablesLabelled("general")
+        rule.onNodeWithText("Text size").performClick()
+        h.waitForText("Large"); h.radio("Large").performClick()
+        h.waitFor(5_000, "font saved") { h.prefs().fontSize == FontSize.LARGE }
+        rule.onNodeWithText("Signature").performClick()
+        h.waitForText("Save")
+        rule.onNode(hasSetTextAction()).performTextInput("- e2e")
+        rule.onNodeWithText("Save").performClick()
+        h.waitFor(5_000, "signature saved") { h.prefs().signature == "- e2e" }
+        h.waitForText("- e2e")
+    }
+
+    @Test
+    fun th_h1_themeSheetAppliesAndSystemToggleDisables() {
+        h.openSettings()
+        rule.onNodeWithText("Follow the system light or dark mode").performScrollTo().performClick()
+        h.waitFor(5_000, "system off") { !h.prefs().useSystemTheme }
+        rule.onNodeWithText("Theme").performScrollTo().performClick()
+        h.waitForText("Apply")
+        h.assertClickablesLabelled("theme sheet")
+        h.radio("Teal").performClick()
+        rule.onNodeWithText("Apply").performClick()
+        h.waitFor(5_000, "teal") { h.prefs().theme == ThemeName.TEAL }
+        h.waitForText("Teal")
+        rule.onNodeWithText("Follow the system light or dark mode").performScrollTo().performClick()
+        h.waitFor(5_000, "system on") { h.prefs().useSystemTheme }
+    }
+
+    @Test
+    fun fr_h1_firstRunPageShowsOnceAndSkips() {
+        runBlocking { Graph.settings.setFirstRunDone(false) }
+        rule.activityRule.scenario.recreate()
+        h.waitForText("Got a backup?")
+        rule.onNodeWithText("Skip").performClick()
+        h.waitFor(5_000, "flag") { h.prefs().firstRunDone }
+        h.waitForText("Messages")
+        rule.activityRule.scenario.recreate()
+        h.waitForText("Messages")
+        assertEquals(0, rule.onAllNodesWithText("Got a backup?").fetchSemanticsNodes().size)
+    }
+}

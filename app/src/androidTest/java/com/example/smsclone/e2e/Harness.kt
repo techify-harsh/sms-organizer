@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.hasText
@@ -136,6 +138,11 @@ class Harness(val rule: AppRule) {
     fun openMenu() = button("More").performClick()
     fun menuItem(label: String) { waitForText(label); text(label).performClick() }
     /** Back after recomposition settles, so a BackHandler that just turned off does not swallow it. */
+    fun openSettings() { openMenu(); menuItem("Settings"); waitForText("SMS app") }
+    fun openReminders() { rule.onNodeWithText("Reminders").performClick(); waitForText("Upcoming") }
+    fun scrollRemindersTo(text: String) { rule.onNode(hasTestTag("reminders-list")).performScrollToNode(hasText(text, substring = true)) }
+    fun prefs() = runBlocking { Graph.settings.prefsNow() }
+
     fun back() {
         rule.waitForIdle()
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -148,7 +155,8 @@ class Harness(val rule: AppRule) {
 
     /** Every clickable on screen must carry text or a content description, so TalkBack can name it. */
     fun assertClickablesLabelled(screen: String) {
-        val root = rule.onRoot().fetchSemanticsNode()
+        // A bottom sheet or dialog is its own window with its own root: walk every root.
+        val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
         val bad = ArrayList<String>()
         fun walk(n: SemanticsNode) {
             val clickable = n.config.getOrNull(SemanticsActions.OnClick) != null
@@ -160,7 +168,7 @@ class Harness(val rule: AppRule) {
             }
             n.children.forEach { walk(it) }
         }
-        walk(root)
+        roots.forEach { walk(it) }
         assertTrue("$screen: unlabelled clickables: $bad", bad.isEmpty())
     }
 

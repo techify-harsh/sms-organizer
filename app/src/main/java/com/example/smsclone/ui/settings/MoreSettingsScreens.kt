@@ -191,7 +191,10 @@ fun MessageRulesScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             Text(stringResource(R.string.rules_hint), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(Size.gutter))
             Row(Modifier.padding(horizontal = Size.gutter)) {
                 OutlinedButton(onClick = {
-                    scope.launch { val n = withContext(Dispatchers.IO) { Retention.run() }; Toast.makeText(context, context.getString(R.string.rules_cleaned, n), Toast.LENGTH_SHORT).show() }
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { Retention.run() }
+                        withContext(Dispatchers.Main) { Toast.makeText(context, context.getString(R.string.rules_cleaned, n), Toast.LENGTH_SHORT).show() }
+                    }
                 }, border = androidx.compose.foundation.BorderStroke(1.dp, c.accent), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) {
                     Text(stringResource(R.string.action_clean_now), style = AppType.base)
                 }
@@ -276,8 +279,10 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             busy = true
             val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.exportTo(uri) } }
             busy = false
-            r.onSuccess { Toast.makeText(context, context.getString(R.string.backup_done, it.messages, sizeLabel(it.bytes)), Toast.LENGTH_LONG).show() }
-                .onFailure { Toast.makeText(context, context.getString(R.string.backup_failed, it.message), Toast.LENGTH_LONG).show() }
+            withContext(Dispatchers.Main) {
+                r.onSuccess { Toast.makeText(context, context.getString(R.string.backup_done, it.messages, sizeLabel(it.bytes)), Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, context.getString(R.string.backup_failed, it.message), Toast.LENGTH_LONG).show() }
+            }
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -285,8 +290,10 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             busy = true
             val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.restoreFrom(uri) } }
             busy = false
-            r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show() }
-                .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+            withContext(Dispatchers.Main) {
+                r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+            }
         }
     }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -346,8 +353,10 @@ fun FirstRunRestoreScreen(onDone: () -> Unit) {
             busy = true
             val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.restoreFrom(uri) } }
             busy = false
-            r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show(); finish() }
-                .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+            withContext(Dispatchers.Main) {
+                r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show(); finish() }
+                    .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+            }
         }
     }
     Scaffold(containerColor = c.bg) { padding ->

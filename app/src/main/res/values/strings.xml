@@ -192,6 +192,7 @@
     <string name="notif_custom_title">Reminder: %1$s</string>
 
     <string name="action_schedule">Send later</string>
+    <string name="action_schedule_send">Schedule the message</string>
     <string name="scheduled_for">Scheduled for %1$s</string>
     <string name="scheduled_hint">This message goes out on %1$s, even if the app is closed.</string>
     <string name="action_send_now">Send now</string>

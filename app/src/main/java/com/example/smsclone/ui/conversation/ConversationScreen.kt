@@ -147,7 +147,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
                             if (at != null) { vm.scheduleSend(draft, at); scheduledAt = null } else vm.send(draft)
                             draft = ""
                         },
-                        sendDescription = if (scheduledAt != null) stringResource(R.string.action_schedule) else "${stringResource(R.string.action_send)} ${ui.displayName}",
+                        sendDescription = if (scheduledAt != null) stringResource(R.string.action_schedule_send) else "${stringResource(R.string.action_send)} ${ui.displayName}",
                         onSchedule = { pickingTime = true },
                         scheduledAt = scheduledAt,
                         onClearSchedule = { scheduledAt = null },
