@@ -22,8 +22,9 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "smsclone.db")
-                // Pre-release: Room metadata is a cache of the SMS provider and is rebuilt by fullSync.
-                .fallbackToDestructiveMigration()
+                // Pins, moves, stars, archive and block flags live only here, so every version bump needs a real
+                // step in Migrations (no destructive fallback: a missing step fails loudly in MigrationTest instead).
+                .addMigrations(*Migrations.ALL)
                 .build()
     }
 }
