@@ -80,7 +80,8 @@ object Vendors {
         "ONECRD" to "OneCard", "SCBANK" to "Standard Chartered", "HSBCIN" to "HSBC", "CITIBK" to "Citi", "AUBANK" to "AU Bank", "BOBCRD" to "BOB Card",
     )
     private val byBodyWord = linkedMapOf(
-        "airtel" to "Airtel", "jio" to "Jio", "vodafone" to "Vi", " vi " to "Vi", "idea" to "Vi", "bsnl" to "BSNL",
+        "airtel" to "Airtel", "jio" to "Jio", "vodafone" to "Vi", " vi " to "Vi", "idea" to "Vi", "bsnl" to "BSNL", "mtnl" to "MTNL",
+        "act fibernet" to "ACT Fibernet", "hathway" to "Hathway", "tata play" to "Tata Play", "tata sky" to "Tata Play", "dish tv" to "Dish TV", "d2h" to "d2h", "excitel" to "Excitel", "you broadband" to "YOU Broadband",
         "cesc" to "CESC", "bses rajdhani" to "BSES Rajdhani", "bses yamuna" to "BSES Yamuna", "bses" to "BSES",
         "tata power" to "Tata Power", "tpddl" to "Tata Power", "bescom" to "BESCOM", "msedcl" to "MSEDCL", "mahadiscom" to "MSEDCL",
         "tneb" to "TNEB", "tangedco" to "TANGEDCO", "kseb" to "KSEB", "uppcl" to "UPPCL", "adani electricity" to "Adani Electricity",

@@ -40,6 +40,9 @@ class ParsersTest {
         Case("AIRMTA", "Airtel Xstream Fiber bill Rs.1,299/- due on 4-Nov-2026. Pay now to avoid disconnection: airtel.in/pay", 129900, "2026-11-04", "Airtel", "bill_telecom"),
         Case("HATHWY", "Hathway broadband: outstanding bill amount Rs 850 payable by 31-10-2026. Ignore if paid.", 85000, "2026-10-31", "Hathway", "bill_telecom"),
         Case("JIOCAR", "Your Jio postpaid bill for the period 1 Oct to 31 Oct of Rs 599 is due on 15 Nov 2026.", 59900, "2026-11-15", "Jio", "bill_telecom"),
+        // Unknown header: the vendor must come from the body.
+        Case("TSTHTW", "Hathway broadband: outstanding bill amount Rs 850 for account 7788990011 payable by 20-12-2026. Pay at hathway.com/pay", 85000, "2026-12-20", "Hathway", "bill_telecom"),
+        Case("AX-123456", "ACT Fibernet broadband bill of Rs 1,062 due on 05-11-2026.", 106200, "2026-11-05", "ACT Fibernet", "bill_telecom"),
     )
 
     private val utility = listOf(

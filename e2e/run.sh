@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# End-to-end run for the clone: builds, installs, re-grants the SMS role, runs the Compose specs,
+# then delivers real SMS through the emulator radio and checks from the outside. Output in e2e/out/.
+set -u
+cd "$(dirname "$0")/.."
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
+export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
+PKG=com.example.smsclone.debug
+OUT=e2e/out; mkdir -p "$OUT"; : > "$OUT/summary.txt"
+pass=0; fail=0
+note(){ echo "$1" | tee -a "$OUT/summary.txt"; }
+check(){ local id="$1" ok="$2" msg="$3"; if [ "$ok" = 1 ]; then pass=$((pass+1)); note "PASS $id $msg"; else fail=$((fail+1)); note "FAIL $id $msg"; fi; }
+dumpui(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | python3 -c '
+import sys,re
+s=sys.stdin.read()
+for m in re.finditer(r"<node[^>]*?(?:text|content-desc)=\"([^\"]{1,70})\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",s):
+    t,x1,y1,x2,y2=m.groups()
+    if t.strip(): print(t[:60], (int(x1)+int(x2))//2, (int(y1)+int(y2))//2)'; }
+titles(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -E "android.title=|android.text=" | sed 's/.*String (//; s/)$//'; }
+chan(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -c "pkg=$PKG.*channel=$1"; }
+
+if [ "${SKIP_BUILD:-0}" != 1 ]; then
+  note "== build"
+  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -q 2>&1 | grep -E "^e:|FAILED" && { note "build failed"; exit 1; }
+fi
+adb devices | grep -q "device$" || { note "no emulator attached; start it with: ~/Library/Android/sdk/emulator/emulator -avd smsorg"; exit 1; }
+adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+adb shell cmd role add-role-holder android.app.role.SMS $PKG
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS; adb shell pm grant $PKG android.permission.READ_CONTACTS
+adb shell am force-stop $PKG; adb logcat -c
+
+note "== instrumented specs"
+adb shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
+python3 e2e/parse_instrument.py "$OUT/instrument.txt" "$OUT/summary.txt"
+read ip ifail < "$OUT/summary.txt.counts"; pass=$((pass+ip)); fail=$((fail+ifail))
+
+note "== radio checks"
+adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 2
+adb shell input keyevent 3; sleep 1   # home, so notifications are not swallowed by an open thread
+T=$(date +%s | tail -c 5)
+adb emu sms send 7700${T}01 "Radio test: personal hello" >/dev/null; sleep 2
+check F01-H2 "$(titles | grep -c "Radio test: personal hello")" "personal SMS over the radio notifies on the People channel ($(chan personal) on channel)"
+adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; sleep 2
+check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=com.example.smsclone') custom views)"
+adb emu sms send AD-TSTOFR-P "Radio promo: 50% off. Reply STOP" >/dev/null; sleep 2
+check F04-H1 "$([ "$(chan promotions)" -ge 1 ] && echo 1 || echo 0)" "promo over the radio lands on the quiet Offers channel"
+before=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
+adb shell cmd statusbar expand-notifications; sleep 1.5
+D=$(dumpui | grep -E "^Delete " | head -1); X=$(echo $D | awk '{print $2}'); Y=$(echo $D | awk '{print $3}')
+if [ -n "$X" ]; then adb shell input tap $X $Y; sleep 2; fi; adb shell cmd statusbar collapse
+after=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
+check F01-N2 "$([ -n "$X" ] && [ "$after" -lt "$before" ] && echo 1 || echo 0)" "Delete from the shade removes the provider row ($before -> $after)"
+adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity -a android.intent.action.SENDTO -d smsto:9876543210 >/dev/null 2>&1; sleep 2.5
+check F10-E2 "$(dumpui | grep -c '98765 43210')" "smsto: intent opens the conversation for that number"
+adb shell input keyevent 4
+crashes=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "$PKG")
+check CR-H1 "$([ "$crashes" = 0 ] && echo 1 || echo 0)" "no crashes in logcat for the package ($crashes)"
+# clean up the radio senders
+for a in VM-TSTOTP-S AD-TSTOFR-P "+917700${T}01"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
+
+note "== total: $pass passed, $fail failed"
+[ "$fail" = 0 ]

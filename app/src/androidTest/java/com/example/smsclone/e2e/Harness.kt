@@ -1,0 +1,141 @@
+package com.example.smsclone.e2e
+
+import android.provider.Telephony.Sms
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.example.smsclone.Graph
+import com.example.smsclone.data.db.ThreadMeta
+import com.example.smsclone.data.sms.ProviderSms
+import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.domain.Ingest
+import com.example.smsclone.ui.MainActivity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+
+typealias AppRule = AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>
+
+/**
+ * The Android stand-in for the Playwright helpers: seed data through the same pipeline the
+ * receiver uses (provider row -> Ingest), find things by role and label, wait on Room flows,
+ * and clean up every family a test touched.
+ */
+class Harness(val rule: AppRule) {
+    private val touched = LinkedHashSet<String>()
+    private val stamp = (System.currentTimeMillis() / 1000 % 1_000_000).toString().padStart(6, '0')
+
+    /** A phone number unique to this run, so leftovers from older runs never collide. */
+    fun number(tail: String): String = "+9177${stamp.take(2)}${tail.padStart(6, '0').takeLast(6)}".also { touched += SenderNormalizer.normalize(it).family }
+
+    fun family(address: String): String = SenderNormalizer.normalize(address).family.also { touched += it }
+
+    /** The receiver minus the radio: write the provider row and run Ingest exactly as SmsDeliverReceiver does. */
+    fun receive(address: String, body: String, at: Long = System.currentTimeMillis()): Ingest.Result = runBlocking {
+        family(address)
+        val id = Graph.store.insertIncoming(address, body, at, at, -1) ?: error("provider refused the insert")
+        Graph.ingest.ingest(id) ?: error("ingest returned nothing for $id")
+    }
+
+    fun thread(family: String): ThreadMeta? = runBlocking { Graph.db.threads().byFamily(family).firstOrNull() }
+    fun threads(family: String): List<ThreadMeta> = runBlocking { Graph.db.threads().byFamily(family) }
+    fun providerRows(family: String): List<ProviderSms> = runBlocking {
+        Graph.store.forThreads(Graph.db.threads().byFamily(family).map { it.threadId })
+    }
+    fun userRule(family: String) = runBlocking { Graph.db.rules().all().firstOrNull { it.createdBy == "user" && it.pattern == family } }
+
+    fun cleanup() = runBlocking {
+        Graph.threadActions.delete(touched.toList())
+        for (f in touched) Graph.db.rules().deleteUserRule(f, "family")
+        touched.clear()
+    }
+
+    // ---------- waiting ----------
+
+    fun waitFor(timeoutMs: Long = 10_000, what: String = "condition", condition: () -> Boolean) {
+        rule.waitUntil(timeoutMillis = timeoutMs) { condition() }
+    }
+
+    fun waitForText(text: String, substring: Boolean = false, timeoutMs: Long = 10_000) {
+        waitFor(timeoutMs, text) { rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    fun waitForDescription(text: String, substring: Boolean = true, timeoutMs: Long = 10_000) {
+        waitFor(timeoutMs, text) { rule.onAllNodes(hasContentDescription(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    fun waitGone(text: String, substring: Boolean = false, timeoutMs: Long = 10_000) {
+        waitFor(timeoutMs, "gone: $text") { rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isEmpty() }
+    }
+
+    // ---------- finding by role and label ----------
+
+    fun button(label: String): SemanticsNodeInteraction = rule.onNodeWithContentDescription(label)
+    fun text(label: String): SemanticsNodeInteraction = rule.onNodeWithText(label)
+    fun tab(label: String): SemanticsNodeInteraction = rule.onNode(hasText(label) and role(Role.Tab))
+    fun radio(label: String): SemanticsNodeInteraction = rule.onNode(hasText(label) and role(Role.RadioButton))
+    /** The thread row for a sender: one focusable node whose description starts with the display name. */
+    fun row(name: String): SemanticsNodeInteraction = rule.onNode(hasContentDescription("$name,", substring = true) and hasClickAction())
+    fun rows(name: String) = rule.onAllNodes(hasContentDescription("$name,", substring = true) and hasClickAction())
+    fun textField(index: Int = 0): SemanticsNodeInteraction = rule.onAllNodes(hasSetTextAction())[index]
+
+    fun longPress(node: SemanticsNodeInteraction) = node.performTouchInput { longClick() }
+
+    fun openThread(name: String) { waitForDescription("$name,"); row(name).performClick() }
+    fun selectTab(label: String) {
+        waitFor(10_000, "tab $label") { rule.onAllNodes(hasText(label) and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
+        tab(label).performClick()
+    }
+    fun openMenu() = button("More").performClick()
+    fun menuItem(label: String) { waitForText(label); text(label).performClick() }
+    /** Back after recomposition settles, so a BackHandler that just turned off does not swallow it. */
+    fun back() {
+        rule.waitForIdle()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    fun role(role: Role): SemanticsMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+    // ---------- the axe stand-in ----------
+
+    /** Every clickable on screen must carry text or a content description, so TalkBack can name it. */
+    fun assertClickablesLabelled(screen: String) {
+        val root = rule.onRoot().fetchSemanticsNode()
+        val bad = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            val clickable = n.config.getOrNull(SemanticsActions.OnClick) != null
+            if (clickable) {
+                val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+                val desc = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+                val editable = n.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+                if (text.isBlank() && desc.isBlank() && editable.isBlank() && !n.config.contains(SemanticsActions.SetText)) bad += "node ${n.id} at ${n.boundsInRoot}"
+            }
+            n.children.forEach { walk(it) }
+        }
+        walk(root)
+        assertTrue("$screen: unlabelled clickables: $bad", bad.isEmpty())
+    }
+
+    companion object {
+        fun typeOf(row: ProviderSms) = when (row.type) {
+            Sms.MESSAGE_TYPE_SENT -> "sent"; Sms.MESSAGE_TYPE_OUTBOX -> "outbox"; Sms.MESSAGE_TYPE_FAILED -> "failed"; Sms.MESSAGE_TYPE_INBOX -> "inbox"; else -> "other"
+        }
+    }
+}

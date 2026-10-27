@@ -9,3 +9,6 @@ local.properties
 captures/
 *.apk
 *.aab
+
+# e2e runner output
+e2e/out/
