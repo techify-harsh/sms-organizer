@@ -32,6 +32,8 @@ adb shell am force-stop $PKG; adb logcat -c
 note "== instrumented specs"
 adb shell am instrument -w -r "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
 python3 e2e/parse_instrument.py "$OUT/instrument.txt" "$OUT/summary.txt"
+mkdir -p "$OUT/shots"; adb shell run-as $PKG ls files/e2e-shots 2>/dev/null | while read -r f; do [ -n "$f" ] && adb shell run-as $PKG cat "files/e2e-shots/$f" > "$OUT/shots/$f"; done; adb shell run-as $PKG rm -rf files/e2e-shots 2>/dev/null
+ls "$OUT/shots" 2>/dev/null | head -5 | sed 's/^/  shot: /' 
 read ip ifail < "$OUT/summary.txt.counts"; pass=$((pass+ip)); fail=$((fail+ifail))
 
 note "== radio checks"

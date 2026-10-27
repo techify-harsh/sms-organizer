@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.longClick
@@ -41,6 +43,20 @@ class Harness(val rule: AppRule) {
     private val touched = LinkedHashSet<String>()
     private val stamp = (System.currentTimeMillis() / 1000 % 1_000_000).toString().padStart(6, '0')
 
+    init {
+        // Land on the inbox's People tab whatever the device remembers: skip the first-run page, then pick the tab.
+        rule.waitUntil(timeoutMillis = 15_000) {
+            rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty() ||
+                rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (rule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()) {
+            rule.onNodeWithText("Skip").performClick()
+            rule.waitUntil(timeoutMillis = 15_000) { rule.onAllNodes(hasText("People") and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
+        }
+        tab("People").performClick()
+        rule.waitForIdle()
+    }
+
     /** A phone number unique to this run, so leftovers from older runs never collide. */
     fun number(tail: String): String = "+9177${stamp.take(2)}${tail.padStart(6, '0').takeLast(6)}".also { touched += SenderNormalizer.normalize(it).family }
 
@@ -69,7 +85,22 @@ class Harness(val rule: AppRule) {
     // ---------- waiting ----------
 
     fun waitFor(timeoutMs: Long = 10_000, what: String = "condition", condition: () -> Boolean) {
-        rule.waitUntil(timeoutMillis = timeoutMs) { condition() }
+        try {
+            rule.waitUntil(timeoutMillis = timeoutMs) { condition() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            screenshot(what)
+            throw AssertionError("timed out waiting for: $what", e)
+        }
+    }
+
+    /** Saves the current screen to the app's files dir; e2e/run.sh pulls them into e2e/out/shots. */
+    fun screenshot(label: String) {
+        runCatching {
+            val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+            val dir = java.io.File(rule.activity.filesDir, "e2e-shots").apply { mkdirs() }
+            val safe = label.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60)
+            java.io.FileOutputStream(java.io.File(dir, "${System.currentTimeMillis()}-$safe.png")).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
+        }
     }
 
     fun waitForText(text: String, substring: Boolean = false, timeoutMs: Long = 10_000) {

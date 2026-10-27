@@ -3,6 +3,7 @@ package com.example.smsclone.e2e
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.smsclone.ui.MainActivity
 import org.junit.Rule
@@ -27,7 +28,7 @@ class A11yScreensTest {
         rule.onNodeWithText("Notifications").performClick()
         h.waitForText("Messages from people"); h.assertClickablesLabelled("notifications")
         h.back(); h.waitForText("About")
-        rule.onNodeWithText("About").performClick()
+        rule.onNodeWithText("About").performScrollTo().performClick()
         h.waitForText("Your messages stay on this phone.", substring = true); h.assertClickablesLabelled("about")
         h.back(); h.back()
 

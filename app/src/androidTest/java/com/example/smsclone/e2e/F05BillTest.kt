@@ -4,7 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +43,8 @@ class F05BillTest {
         assertEquals("https://hathway.com/pay", card.actionUrl)
 
         rule.onNodeWithText("Reminders").performClick()
+        h.waitForText("Upcoming")
+        rule.onNodeWithTag("reminders-list").performScrollToNode(hasText("Hathway broadband"))
         h.waitForText("Hathway broadband")
         rule.onNodeWithText("₹850").performScrollTo().assertIsDisplayed()
         rule.onNode(hasText("Pay") and hasAnyAncestor(hasText("Hathway broadband", substring = true))).performScrollTo().assertIsDisplayed()

@@ -235,10 +235,17 @@ fun InboxScreen(
                     onHorizontalDrag = { _, dx -> total += dx },
                 )
             } else Modifier
+            // A keyed LazyColumn keeps the old first row in view when a pinned or brand-new chat lands above it;
+            // when the user is at the top, follow the new first row.
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val firstKey = rows.firstOrNull()?.family
+            androidx.compose.runtime.LaunchedEffect(firstKey) {
+                if (firstKey != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+            }
             if (rows.isEmpty()) {
                 EmptyState(stringResource(emptyText), Modifier.fillMaxSize().then(tabSwipe))
             } else {
-                LazyColumn(Modifier.fillMaxSize().then(tabSwipe)) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().then(tabSwipe)) {
                     items(rows, key = { it.family }) { row ->
                         val rowContent: @Composable () -> Unit = {
                             SelectableThreadRow(

@@ -46,7 +46,7 @@ class F01PersonalTest {
         h.assertClickablesLabelled("conversation")
 
         h.textField(0).performTextInput("Reply from the test")
-        rule.onNode(hasContentDescription("Send", substring = true) and hasClickAction()).performClick()
+        rule.onNode(hasContentDescription("Send $name") and hasClickAction()).performClick()
         h.waitForText("Reply from the test")
         h.waitFor(15_000, "sent") { h.providerRows(number).any { !it.incoming && Harness.typeOf(it) == "sent" } }
         assertEquals(0, h.threads(number).sumOf { it.unreadCount })
@@ -83,7 +83,7 @@ class F01PersonalTest {
         h.openThread(name)
         h.waitForText("ping")
         h.textField(0).performTextInput("only once")
-        val send = rule.onNode(hasContentDescription("Send", substring = true) and hasClickAction())
+        val send = rule.onNode(hasContentDescription("Send $name") and hasClickAction())
         send.performClick()
         // The draft clears on the first tap, so the second tap lands on a disabled button or nothing at all.
         runCatching { send.performClick() }

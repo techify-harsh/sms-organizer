@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -116,7 +117,7 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
         EmptyState(stringResource(if (tab == TAB_ALL) R.string.empty_reminders else R.string.empty_reminders_history), Modifier.fillMaxSize())
         return
     }
-    LazyColumn(Modifier.fillMaxSize().background(c.bg)) {
+    LazyColumn(Modifier.fillMaxSize().background(c.bg).testTag("reminders-list")) {
         items(list, key = { it.id }) { r ->
             val now = System.currentTimeMillis()
             val due = r.dueAt
