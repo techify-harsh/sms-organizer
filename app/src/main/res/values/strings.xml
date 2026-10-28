@@ -370,4 +370,19 @@
     <string name="guide_other">1. Long-press the app icon › App info › Notifications: allow every category.\n2. App info › Battery: choose Unrestricted.\n3. Check that Do Not Disturb lets messages through.</string>
     <string name="guide_open_notifications">Open this app\'s notification settings</string>
     <string name="guide_open_app">Open this app\'s battery and app settings</string>
+
+    <!-- Fix #3: backups that say when they failed -->
+    <string name="backup_failed_title">Backup did not run</string>
+    <string name="backup_error_folder">The backup folder can no longer be reached. Pick it again in Backup &amp; restore.</string>
+    <string name="backup_error_write">The backup file could not be written: %1$s</string>
+    <string name="backup_last_failed">Last attempt failed on %1$s. %2$s</string>
+    <string name="backup_overdue">Auto backup is late: the last one is older than its schedule. Back up now to check the folder still works.</string>
+    <string name="backup_now">Back up to the folder now</string>
+    <string name="restore_in_background">Restoring. You can skip; it carries on in the background.</string>
+    <string name="channel_app">Backup and app status</string>
+    <string name="channel_app_desc">Tells you when a backup could not run</string>
+
+    <!-- Fix #4: select part of a message -->
+    <string name="action_select_text">Select text</string>
+    <string name="select_text_hint">Press and hold a word, drag the handles over the part you need, then Copy.</string>
 </resources>

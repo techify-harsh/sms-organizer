@@ -37,6 +37,9 @@ class Backup(
 ) {
     data class Summary(val messages: Int, val bytes: Long)
 
+    /** The picked folder is gone or its permission was revoked: retrying will not help, the user has to pick it again. */
+    class FolderUnavailable(message: String) : IllegalStateException(message)
+
     companion object {
         const val PREFIX = "inbox-backup-"
         const val KEEP = 3
@@ -90,10 +93,10 @@ class Backup(
      * the difference. Drive's appDataFolder will be a third kind of folder behind the same export.
      */
     suspend fun backupToFolder(folderUri: Uri): Summary {
-        val folder = folderOf(folderUri) ?: error("cannot open folder $folderUri")
+        val folder = folderOf(folderUri)?.takeIf { it.canWrite() } ?: throw FolderUnavailable("cannot open folder $folderUri")
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(Date())
         // No extension here: DocumentFile adds ".json" from the MIME type on both kinds of folder.
-        val file = folder.createFile("application/json", "$PREFIX$stamp") ?: error("cannot create a file in $folderUri")
+        val file = folder.createFile("application/json", "$PREFIX$stamp") ?: throw FolderUnavailable("cannot create a file in $folderUri")
         val summary = try {
             exportTo(file.uri)
         } catch (e: Exception) {

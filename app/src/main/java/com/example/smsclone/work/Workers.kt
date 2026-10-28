@@ -63,11 +63,22 @@ class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWo
 }
 
 object FolderBackup {
-    /** The worker's body: one backup into the chosen folder when auto-backup is on. Null when it is off or no folder is set. */
+    /**
+     * The worker's body: one backup into the chosen folder when auto-backup is on. Null when it is off or no folder is set.
+     * Fix #3: a failure is never silent. It is recorded for Backup & restore and posted as a notification, then rethrown
+     * so WorkManager retries.
+     */
     suspend fun run(): Backup.Summary? {
         val p = Graph.settings.prefsNow()
         if (p.autoBackup == AutoBackup.OFF || p.backupFolderUri.isBlank()) return null
-        return Graph.backup.backupToFolder(android.net.Uri.parse(p.backupFolderUri))
+        return try {
+            Graph.backup.backupToFolder(android.net.Uri.parse(p.backupFolderUri))
+        } catch (e: Exception) {
+            val reason = Graph.notifier.backupFailureReason(e)
+            Graph.settings.setBackupError(System.currentTimeMillis(), reason)
+            Graph.notifier.notifyBackupFailed(reason)
+            throw e
+        }
     }
 }
 

@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -323,6 +324,15 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             Column(Modifier.padding(Size.gutter)) {
                 Text("${stringResource(R.string.backup_last)}: ${if (p.lastBackupAt == 0L) stringResource(R.string.backup_never) else TimeText.dateTime(p.lastBackupAt)}", style = AppType.md, color = c.text)
                 Text("${stringResource(R.string.backup_size)}: ${if (p.lastBackupBytes == 0L) stringResource(R.string.backup_never) else sizeLabel(p.lastBackupBytes)}", style = AppType.base, color = c.textSecondary)
+                // Fix #3: say when the last attempt failed, or when the schedule has quietly stopped.
+                backupWarning(p, System.currentTimeMillis())?.let { warning ->
+                    Spacer(Modifier.height(Space.sm))
+                    Text(
+                        if (warning == BackupWarning.FAILED) stringResource(R.string.backup_last_failed, TimeText.dateTime(p.lastBackupErrorAt), p.lastBackupError)
+                        else stringResource(R.string.backup_overdue),
+                        style = AppType.sm, color = c.danger, modifier = Modifier.testTag("backup-warning"),
+                    )
+                }
                 Spacer(Modifier.height(Space.sm))
                 Text(stringResource(R.string.backup_explainer), style = AppType.sm, color = c.textMuted)
                 Spacer(Modifier.height(Space.lg))
@@ -334,6 +344,15 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             }
             SettingsRow(stringResource(R.string.backup_folder), p.backupFolderUri.ifBlank { null }?.let { Uri.parse(it).lastPathSegment } ?: stringResource(R.string.backup_folder_none), chevron = true) { tree.launch(null) }
             SettingsRow(stringResource(R.string.backup_auto), null, value = autoBackupLabel(p.autoBackup), enabled = p.backupFolderUri.isNotBlank(), chevron = false) { dialog = "auto" }
+            SettingsRow(stringResource(R.string.backup_now), null, enabled = p.backupFolderUri.isNotBlank() && !busy, chevron = false) {
+                scope.launch {
+                    busy = true
+                    val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.backupToFolder(Uri.parse(p.backupFolderUri)) } }
+                    busy = false
+                    r.onSuccess { Toast.makeText(context, context.getString(R.string.backup_done, it.messages, sizeLabel(it.bytes)), Toast.LENGTH_LONG).show() }
+                        .onFailure { e -> withContext(Dispatchers.IO) { Graph.settings.setBackupError(System.currentTimeMillis(), Graph.notifier.backupFailureReason(e)) } }
+                }
+            }
             SettingsRow(stringResource(R.string.backup_drive), stringResource(R.string.backup_drive_sub), enabled = false, chevron = false) {}
             Spacer(Modifier.height(Space.huge))
         }
@@ -347,6 +366,16 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel), color = c.accent) } },
         )
     }
+}
+
+enum class BackupWarning { FAILED, OVERDUE }
+
+/** FAILED when the newest attempt failed; OVERDUE when auto-backup is on and the last good one is two days past its schedule. */
+fun backupWarning(p: com.example.smsclone.data.settings.Settings.Prefs, now: Long): BackupWarning? {
+    if (p.lastBackupErrorAt > p.lastBackupAt) return BackupWarning.FAILED
+    val days = when (p.autoBackup) { AutoBackup.DAILY -> 1; AutoBackup.WEEKLY -> 7; else -> return null }
+    if (p.backupFolderUri.isBlank() || p.lastBackupAt == 0L) return null
+    return if (now - p.lastBackupAt > (days + 2) * 86_400_000L) BackupWarning.OVERDUE else null
 }
 
 fun sizeLabel(bytes: Long): String = when {
@@ -364,14 +393,18 @@ fun FirstRunRestoreScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val finish: () -> Unit = { scope.launch(Dispatchers.IO) { Graph.settings.setFirstRunDone(true) }; onDone() }
+    // Fix #3: the restore runs in the app scope, so Skip stays live and leaving this screen never cancels it.
+    val app = context.applicationContext
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
+        if (uri != null) {
             busy = true
-            val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.restoreFrom(uri) } }
-            busy = false
-            withContext(Dispatchers.Main) {
-                r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show(); finish() }
-                    .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+            Graph.scope.launch {
+                val r = runCatching { Graph.backup.restoreFrom(uri) }
+                withContext(Dispatchers.Main) {
+                    busy = false
+                    r.onSuccess { Toast.makeText(app, app.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show(); finish() }
+                        .onFailure { Toast.makeText(app, app.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
+                }
             }
         }
     }
@@ -384,7 +417,8 @@ fun FirstRunRestoreScreen(onDone: () -> Unit) {
             Text(stringResource(R.string.firstrun_body), style = AppType.base, color = c.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(Space.xxxl))
             Button(onClick = { open.launch(arrayOf("application/json", "*/*")) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_restore_file), style = AppType.base) }
-            TextButton(onClick = finish, enabled = !busy) { Text(stringResource(R.string.action_skip), style = AppType.base, color = c.accent, fontWeight = FontWeight.Medium) }
+            if (busy) Text(stringResource(R.string.restore_in_background), style = AppType.sm, color = c.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(onClick = finish) { Text(stringResource(R.string.action_skip), style = AppType.base, color = c.accent, fontWeight = FontWeight.Medium) }
         }
     }
 }

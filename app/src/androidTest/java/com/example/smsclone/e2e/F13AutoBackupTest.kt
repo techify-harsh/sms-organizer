@@ -2,6 +2,7 @@ package com.example.smsclone.e2e
 
 import android.net.Uri
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -89,5 +90,37 @@ class F13AutoBackupTest {
         assertEquals("prune keeps three: $left", Backup.KEEP, left.size)
         assertEquals(3, Graph.backup.backupsIn(Uri.fromFile(dir)).size)
         assertTrue(h.prefs().lastBackupAt > 0)
+    }
+
+    /** Fix #3: a scheduled backup that fails says so, in a notification and in Backup & restore, and the next good one clears it. */
+    @Test
+    fun bk_h4_aFailedScheduledBackupIsNeverSilent() {
+        val gone = Uri.fromFile(File(dir, "missing/never-made")).toString()
+        runBlocking { Graph.settings.setBackupFolderUri(gone); Graph.settings.setAutoBackup(AutoBackup.DAILY) }
+        h.waitFor(30_000, "failure recorded") { h.prefs().lastBackupErrorAt > 0 && h.prefs().lastBackupErrorAt > h.prefs().lastBackupAt }
+        assertTrue(h.prefs().lastBackupError.contains("can no longer be reached"))
+        val nm = rule.activity.getSystemService(android.app.NotificationManager::class.java)
+        h.waitFor(5_000, "failure notification") { nm.activeNotifications.any { it.notification.channelId == "app" } }
+        assertEquals(com.example.smsclone.ui.settings.BackupWarning.FAILED, com.example.smsclone.ui.settings.backupWarning(h.prefs(), System.currentTimeMillis()))
+
+        h.openSettings()
+        h.text("Backup & restore").performClick()
+        h.waitForText("Last attempt failed on", substring = true)
+        h.screenshot("bk_h4_failed")
+
+        runBlocking { Graph.settings.setBackupFolderUri(Uri.fromFile(dir).toString()) }
+        assertNotNull(runBlocking { FolderBackup.run() })
+        assertNull(com.example.smsclone.ui.settings.backupWarning(h.prefs(), System.currentTimeMillis()))
+        h.waitGone("Last attempt failed on", substring = true)
+        nm.activeNotifications.filter { it.notification.channelId == "app" }.forEach { nm.cancel(it.id) }
+    }
+
+    @Test
+    fun bk_h5_aStoppedScheduleReadsAsOverdue() {
+        val p = h.prefs().copy(autoBackup = AutoBackup.WEEKLY, backupFolderUri = "file:///x", lastBackupAt = 1_000L, lastBackupErrorAt = 0)
+        val day = 86_400_000L
+        assertNull(com.example.smsclone.ui.settings.backupWarning(p, 1_000L + 8 * day))
+        assertEquals(com.example.smsclone.ui.settings.BackupWarning.OVERDUE, com.example.smsclone.ui.settings.backupWarning(p, 1_000L + 10 * day))
+        assertNull("off is never late", com.example.smsclone.ui.settings.backupWarning(p.copy(autoBackup = AutoBackup.OFF), 1_000L + 100 * day))
     }
 }

@@ -1,5 +1,12 @@
 package com.example.smsclone.ui.conversation
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.filled.TextFields
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
@@ -56,6 +63,7 @@ import com.example.smsclone.ui.components.SelectionHeader
 import com.example.smsclone.ui.components.SubHeader
 import com.example.smsclone.ui.inbox.ConfirmDialog
 import com.example.smsclone.ui.theme.AppTheme
+import com.example.smsclone.ui.theme.AppType
 import com.example.smsclone.ui.theme.Space
 
 @Composable
@@ -79,6 +87,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
     var confirmDeleteMessages by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
     var whyHere by remember { mutableStateOf(false) }
+    var selectingText by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val selecting = selected.isNotEmpty()
 
@@ -120,6 +129,10 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.message_copied, Toast.LENGTH_SHORT).show()
                     }
                     if (selected.size == 1) {
+                        // Fix #4: copy only part of a message, the OTP or the account number, not the whole SMS.
+                        HeaderIcon(Icons.Default.TextFields, stringResource(R.string.action_select_text)) {
+                            selectingText = vm.selectedMessages().firstOrNull()?.body; vm.clearSelection()
+                        }
                         HeaderIcon(Icons.Default.Alarm, stringResource(R.string.action_remind_me)) { val id = selected.first(); vm.clearSelection(); onNewReminder(id, ui.family) }
                     }
                     HeaderIcon(Icons.Default.Delete, stringResource(R.string.action_delete)) { confirmDeleteMessages = true }
@@ -241,6 +254,21 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         }
     }
 
+    selectingText?.let { body ->
+        AlertDialog(
+            onDismissRequest = { selectingText = null },
+            containerColor = c.bg,
+            title = { Text(stringResource(R.string.action_select_text), style = AppType.md, color = c.text) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.select_text_hint), style = AppType.sm, color = c.textMuted)
+                    Spacer(Modifier.height(Space.md))
+                    SelectionContainer(Modifier.testTag("select-text")) { Text(body, style = AppType.base, color = c.text) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectingText = null }) { Text(stringResource(R.string.action_done), color = c.accent) } },
+        )
+    }
     if (attaching) {
         AttachContactDialog(
             onPick = { card -> draft = listOf(draft.trim(), card).filter { it.isNotEmpty() }.joinToString("\n"); attaching = false },

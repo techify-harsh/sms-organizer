@@ -56,6 +56,8 @@ class Settings(private val context: Context) {
         val backupFolderUri: String = "",
         val lastBackupAt: Long = 0,
         val lastBackupBytes: Long = 0,
+        val lastBackupErrorAt: Long = 0,
+        val lastBackupError: String = "",
         val firstRunDone: Boolean = false,
         val unreadOnly: Boolean = false,
         val groupMode: String = GroupMode.BULK,
@@ -92,6 +94,8 @@ class Settings(private val context: Context) {
             backupFolderUri = p[BACKUP_FOLDER] ?: "",
             lastBackupAt = p[LAST_BACKUP_AT] ?: 0L,
             lastBackupBytes = p[LAST_BACKUP_BYTES] ?: 0L,
+            lastBackupErrorAt = p[LAST_BACKUP_ERROR_AT] ?: 0L,
+            lastBackupError = p[LAST_BACKUP_ERROR] ?: "",
             firstRunDone = p[FIRST_RUN_DONE] ?: false,
             unreadOnly = p[UNREAD_ONLY] ?: false,
             groupMode = p[GROUP_MODE] ?: GroupMode.BULK,
@@ -144,7 +148,10 @@ class Settings(private val context: Context) {
     suspend fun setDeleteBlockedAfterDays(v: Int) = set(DELETE_BLOCKED_DAYS, v)
     suspend fun setAutoBackup(v: String) = set(AUTO_BACKUP, v)
     suspend fun setBackupFolderUri(v: String) = set(BACKUP_FOLDER, v)
-    suspend fun setLastBackup(at: Long, bytes: Long) { context.prefs.edit { it[LAST_BACKUP_AT] = at; it[LAST_BACKUP_BYTES] = bytes } }
+    suspend fun setLastBackup(at: Long, bytes: Long) {
+        context.prefs.edit { it[LAST_BACKUP_AT] = at; it[LAST_BACKUP_BYTES] = bytes; it.remove(LAST_BACKUP_ERROR_AT); it.remove(LAST_BACKUP_ERROR) }
+    }
+    suspend fun setBackupError(at: Long, reason: String) { context.prefs.edit { it[LAST_BACKUP_ERROR_AT] = at; it[LAST_BACKUP_ERROR] = reason } }
     suspend fun setFirstRunDone(on: Boolean) = set(FIRST_RUN_DONE, on)
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) { context.prefs.edit { it[key] = value } }
@@ -173,6 +180,8 @@ class Settings(private val context: Context) {
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder_uri")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val LAST_BACKUP_BYTES = longPreferencesKey("last_backup_bytes")
+        val LAST_BACKUP_ERROR_AT = longPreferencesKey("last_backup_error_at")
+        val LAST_BACKUP_ERROR = stringPreferencesKey("last_backup_error")
         val FIRST_RUN_DONE = booleanPreferencesKey("first_run_done")
         val WAKE_SCREEN = booleanPreferencesKey("wake_screen")
         val GROUP_MODE = stringPreferencesKey("group_mode")

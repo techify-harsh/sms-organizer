@@ -64,6 +64,7 @@ sealed class NavRequest {
     data class Thread(val family: String, val focusSmsId: Long = -1) : NavRequest()
     data class Compose(val to: String, val body: String) : NavRequest()
     data object Reminders : NavRequest()
+    data object Backup : NavRequest()
 }
 
 class MainActivity : ComponentActivity() {
@@ -148,6 +149,7 @@ class MainActivity : ComponentActivity() {
         when (intent.action) {
             ACTION_OPEN_THREAD -> intent.getStringExtra(EXTRA_FAMILY)?.let { navRequest = NavRequest.Thread(it, intent.getLongExtra(EXTRA_SMS_ID, -1)) }
             ACTION_OPEN_REMINDERS -> navRequest = NavRequest.Reminders
+            ACTION_OPEN_BACKUP -> navRequest = NavRequest.Backup
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW, Intent.ACTION_SEND -> {
                 val data = intent.data
                 val to = data?.schemeSpecificPart?.substringBefore("?")?.replace(",", " ")?.trim().orEmpty()
@@ -176,6 +178,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 is NavRequest.Reminders -> nav.navigate("inbox?tab=reminders") { popUpTo("inbox?tab={tab}") { inclusive = true } }
+                is NavRequest.Backup -> nav.navigate("settings/backup")
                 null -> Unit
             }
             navRequest = null
@@ -289,6 +292,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_OPEN_THREAD = "com.example.smsclone.OPEN_THREAD"
         const val ACTION_OPEN_REMINDERS = "com.example.smsclone.OPEN_REMINDERS"
+        const val ACTION_OPEN_BACKUP = "com.example.smsclone.OPEN_BACKUP"
         const val EXTRA_FAMILY = "family"
         const val EXTRA_SMS_ID = "sms_id"
     }

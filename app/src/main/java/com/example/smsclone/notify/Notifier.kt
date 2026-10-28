@@ -162,6 +162,28 @@ class Notifier(private val context: Context) {
             .addAction(0, context.getString(R.string.action_pay), pay(bill, thread, id))
     }
 
+    /** Fix #3: one sentence on why a scheduled backup failed and what to do. */
+    fun backupFailureReason(e: Throwable): String = when (e) {
+        is com.example.smsclone.domain.backup.Backup.FolderUnavailable, is SecurityException -> context.getString(R.string.backup_error_folder)
+        else -> context.getString(R.string.backup_error_write, e.message ?: e.javaClass.simpleName)
+    }
+
+    fun notifyBackupFailed(reason: String) {
+        if (!canPost()) return
+        val open = PendingIntent.getActivity(
+            context, BACKUP_ID,
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_BACKUP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = base(CHANNEL_APP, open)
+            .setContentTitle(context.getString(R.string.backup_failed_title))
+            .setContentText(reason)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .build()
+        NotificationManagerCompat.from(context).notify(BACKUP_ID, n)
+    }
+
     fun cancel(family: String) {
         NotificationManagerCompat.from(context).cancel(idFor(family))
     }
@@ -247,6 +269,8 @@ class Notifier(private val context: Context) {
         const val CHANNEL_TRANSACTIONS = "transactions"
         const val CHANNEL_PROMOTIONS = "promotions"
         const val CHANNEL_REMINDERS = "reminders"
+        const val CHANNEL_APP = "app"
+        private const val BACKUP_ID = 0x3ffffff0
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
@@ -265,6 +289,10 @@ class Notifier(private val context: Context) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_HIGH)
                     .apply { description = context.getString(R.string.channel_reminders_desc) },
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_APP, context.getString(R.string.channel_app), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_app_desc) },
             )
         }
 
