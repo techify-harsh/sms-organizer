@@ -11,6 +11,7 @@ class ThreadActions(
     private val db: AppDatabase,
     private val store: SmsStore,
     private val notifier: Notifier,
+    private val bin: RecycleBin? = null,
 ) {
     suspend fun move(families: List<String>, category: String, moveFuture: Boolean) {
         val now = System.currentTimeMillis()
@@ -57,6 +58,7 @@ class ThreadActions(
         val threadIds = threads.map { it.threadId }
         if (threadIds.isEmpty()) return
         val smsIds = db.messages().forThreads(threadIds).map { it.smsId }
+        bin?.keep(store.forThreads(threadIds))
         store.deleteThreads(threadIds)
         db.reminders().deleteForMessages(smsIds)
         db.messages().deleteFts(smsIds)

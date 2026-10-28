@@ -7,6 +7,7 @@ import com.example.smsclone.data.sms.SmsStore
 import com.example.smsclone.domain.ContactResolver
 import com.example.smsclone.domain.Inbound
 import com.example.smsclone.domain.Ingest
+import com.example.smsclone.domain.RecycleBin
 import com.example.smsclone.domain.MessageActions
 import com.example.smsclone.domain.QuickReplies
 import com.example.smsclone.domain.ScheduledSender
@@ -48,6 +49,7 @@ object Graph {
     lateinit var threadActions: ThreadActions
         private set
     lateinit var messageActions: MessageActions
+    lateinit var recycleBin: RecycleBin
         private set
     lateinit var search: Search
         private set
@@ -73,8 +75,9 @@ object Graph {
         notifier = Notifier(appContext)
         sender = SmsSender(appContext, store, ingest)
         inbound = Inbound(appContext, store, ingest, notifier, settings)
-        threadActions = ThreadActions(db, store, notifier)
-        messageActions = MessageActions(appContext, db, store)
+        recycleBin = RecycleBin(db, store, ingest)
+        threadActions = ThreadActions(db, store, notifier, recycleBin)
+        messageActions = MessageActions(appContext, db, store, recycleBin)
         search = Search(db)
         scheduledSender = ScheduledSender(db, sender, scheduler)
         quickReplies = QuickReplies(db)

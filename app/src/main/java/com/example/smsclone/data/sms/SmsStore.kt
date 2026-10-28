@@ -16,6 +16,7 @@ data class ProviderSms(
     val type: Int, // Sms.MESSAGE_TYPE_INBOX / SENT / OUTBOX / FAILED
     val read: Boolean,
     val status: Int = Sms.STATUS_NONE, // delivery report: STATUS_COMPLETE / PENDING / FAILED, NONE when never asked
+    val subId: Int = -1, // the SIM's subscription id, -1 when the provider does not say
 ) {
     val incoming: Boolean get() = type == Sms.MESSAGE_TYPE_INBOX
 }
@@ -24,7 +25,7 @@ data class ProviderSms(
 class SmsStore(private val context: Context) {
 
     private val projection = arrayOf(
-        Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS,
+        Sms._ID, Sms.THREAD_ID, Sms.ADDRESS, Sms.BODY, Sms.DATE, Sms.TYPE, Sms.READ, Sms.STATUS, Sms.SUBSCRIPTION_ID,
     )
 
     fun get(id: Long): ProviderSms? = query("${Sms._ID} = ?", arrayOf(id.toString()), null).firstOrNull()
@@ -68,6 +69,21 @@ class SmsStore(private val context: Context) {
             if (subscriptionId >= 0) put(Sms.SUBSCRIPTION_ID, subscriptionId)
         }
         val uri = context.contentResolver.insert(Sms.Inbox.CONTENT_URI, values) ?: return null
+        return uri.lastPathSegment?.toLongOrNull()
+    }
+
+    /** Fix #5: puts a binned message back as it was: same type, date, read flag and SIM. */
+    fun insertRestored(address: String, body: String, date: Long, type: Int, read: Boolean, subId: Int): Long? {
+        val values = ContentValues().apply {
+            put(Sms.ADDRESS, address)
+            put(Sms.BODY, body)
+            put(Sms.DATE, date)
+            put(Sms.TYPE, type)
+            put(Sms.READ, if (read) 1 else 0)
+            put(Sms.SEEN, 1)
+            if (subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
+        }
+        val uri = context.contentResolver.insert(Sms.CONTENT_URI, values) ?: return null
         return uri.lastPathSegment?.toLongOrNull()
     }
 
@@ -147,6 +163,7 @@ class SmsStore(private val context: Context) {
             val iType = c.getColumnIndexOrThrow(Sms.TYPE)
             val iRead = c.getColumnIndexOrThrow(Sms.READ)
             val iStatus = c.getColumnIndexOrThrow(Sms.STATUS)
+            val iSub = c.getColumnIndex(Sms.SUBSCRIPTION_ID)
             while (c.moveToNext()) {
                 out += ProviderSms(
                     id = c.getLong(iId),
@@ -157,6 +174,7 @@ class SmsStore(private val context: Context) {
                     type = c.getInt(iType),
                     read = c.getInt(iRead) == 1,
                     status = if (c.isNull(iStatus)) Sms.STATUS_NONE else c.getInt(iStatus),
+                    subId = if (iSub < 0 || c.isNull(iSub)) -1 else c.getInt(iSub),
                 )
             }
         }

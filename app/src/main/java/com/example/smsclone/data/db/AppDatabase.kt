@@ -6,8 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ThreadMeta::class, MessageMeta::class, MessageFts::class, SenderRule::class, Reminder::class, ScheduledSms::class, QuickReply::class, BackupRecord::class],
-    version = 5,
+    entities = [ThreadMeta::class, MessageMeta::class, MessageFts::class, SenderRule::class, Reminder::class, ScheduledSms::class, QuickReply::class, BackupRecord::class, BinnedSms::class],
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -18,6 +18,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun scheduled(): ScheduledSmsDao
     abstract fun quickReplies(): QuickReplyDao
     abstract fun backups(): BackupDao
+    abstract fun bin(): BinDao
 
     companion object {
         fun build(context: Context): AppDatabase =

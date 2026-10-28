@@ -130,8 +130,8 @@
     <string name="move_future">Also move future messages from this sender</string>
     <string name="move_future_hint">Turn off to move only what is here now.</string>
 
-    <string name="confirm_delete_threads">Delete %1$d chat(s)? Every message in them is removed from this phone.</string>
-    <string name="confirm_delete_messages">Delete %1$d message(s)? This cannot be undone.</string>
+    <string name="confirm_delete_threads">Delete %1$d chat(s)? Their messages wait in the Recycle bin for 30 days.</string>
+    <string name="confirm_delete_messages">Delete %1$d message(s)? They wait in the Recycle bin for 30 days.</string>
     <string name="confirm_block">Block this sender? Their messages stop showing in your inbox and never notify you. You can unblock from Blocked senders.</string>
 
     <string name="reminder_due_on">Due %1$s</string>
@@ -385,4 +385,14 @@
     <!-- Fix #4: select part of a message -->
     <string name="action_select_text">Select text</string>
     <string name="select_text_hint">Press and hold a word, drag the handles over the part you need, then Copy.</string>
+
+    <!-- Fix #5: recycle bin -->
+    <string name="menu_bin">Recycle bin</string>
+    <string name="title_bin">Recycle bin</string>
+    <string name="empty_bin">Nothing here. Deleted messages wait here for 30 days, then go for good.</string>
+    <string name="bin_hint">Deleted messages stay here for 30 days. Tap one to put it back.</string>
+    <string name="bin_days_left">%1$d days left</string>
+    <string name="action_delete_forever">Delete forever</string>
+    <string name="action_empty_bin">Empty bin</string>
+    <string name="confirm_empty_bin">Delete all %1$d messages in the bin for good? This cannot be undone.</string>
 </resources>

@@ -57,5 +57,18 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5)
+    /** v6, fixes #5 and #6: the recycle bin, and the SIM each message used. Old rows read as "SIM unknown". */
+    val M5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `messages_meta` ADD COLUMN `subId` INTEGER NOT NULL DEFAULT -1")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `bin` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `address` TEXT NOT NULL, " +
+                    "`senderFamily` TEXT NOT NULL, `displayName` TEXT NOT NULL, `body` TEXT NOT NULL, `date` INTEGER NOT NULL, " +
+                    "`type` INTEGER NOT NULL, `read` INTEGER NOT NULL, `subId` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `deletedAt` INTEGER NOT NULL)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_bin_deletedAt` ON `bin` (`deletedAt`)")
+        }
+    }
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6)
 }

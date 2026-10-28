@@ -264,3 +264,24 @@ interface BackupDao {
     @Insert
     suspend fun insert(row: BackupRecord): Long
 }
+
+@Dao
+interface BinDao {
+    @Insert
+    suspend fun insertAll(rows: List<BinnedSms>)
+
+    @Query("select * from bin order by deletedAt desc, date desc")
+    fun observeAll(): Flow<List<BinnedSms>>
+
+    @Query("select * from bin where id in (:ids) order by date asc")
+    suspend fun byIds(ids: List<Long>): List<BinnedSms>
+
+    @Query("delete from bin where id in (:ids)")
+    suspend fun delete(ids: List<Long>)
+
+    @Query("delete from bin where deletedAt < :cutoff")
+    suspend fun purgeBefore(cutoff: Long): Int
+
+    @Query("delete from bin")
+    suspend fun clear()
+}

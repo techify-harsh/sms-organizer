@@ -90,6 +90,7 @@ fun InboxScreen(
     onRequestDefault: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenPhoneGuide: () -> Unit = {},
+    onOpenBin: () -> Unit = {},
 ) {
     val c = AppTheme.colors
     val category by vm.category.collectAsStateWithLifecycle()
@@ -197,6 +198,7 @@ fun InboxScreen(
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_mark_all_read)) }, onClick = { menuOpen = false; vm.markAllRead() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_archive)) }, onClick = { menuOpen = false; onOpenArchive() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_blocked)) }, onClick = { menuOpen = false; onOpenBlocked() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.menu_bin)) }, onClick = { menuOpen = false; onOpenBin() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_settings)) }, onClick = { menuOpen = false; onOpenSettings() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_design_preview)) }, onClick = { menuOpen = false; onOpenDesign() })
                         }

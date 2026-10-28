@@ -14,12 +14,15 @@ class MessageActions(
     private val context: Context,
     private val db: AppDatabase,
     private val store: SmsStore,
+    private val bin: RecycleBin,
 ) {
     suspend fun star(ids: List<Long>, on: Boolean) = db.messages().setStarred(ids, on)
 
-    suspend fun delete(ids: List<Long>) {
+    /** [keepInBin] is false only for S09 rule cleanups. */
+    suspend fun delete(ids: List<Long>, keepInBin: Boolean = true) {
         if (ids.isEmpty()) return
         val metas = ids.mapNotNull { db.messages().get(it) }
+        if (keepInBin) bin.keep(store.byIds(ids))
         store.delete(ids)
         db.reminders().deleteForMessages(ids)
         db.messages().deleteFts(ids)

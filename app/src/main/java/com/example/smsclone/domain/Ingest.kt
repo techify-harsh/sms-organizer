@@ -62,6 +62,7 @@ class Ingest(
             bodyHash = hash(sms.body),
             delivery = if (sms.incoming) null else Delivery.fromProviderStatus(sms.status),
             createdAt = now,
+            subId = sms.subId,
         )
         val inserted = db.messages().insertIgnore(meta) != -1L
         if (inserted) db.messages().insertFts(MessageFts(sms.id, sms.body))

@@ -43,8 +43,9 @@ object Retention {
             val blocked = threads.filter { it.blocked }.map { it.threadId }
             db.messages().forThreads(blocked).filter { !it.starred && it.receivedAt < c }.forEach { ids += it.smsId }
         }
+        Graph.recycleBin.purge(now)
         if (ids.isEmpty()) return 0
-        Graph.messageActions.delete(ids.toList())
+        Graph.messageActions.delete(ids.toList(), keepInBin = false)
         return ids.size
     }
 }

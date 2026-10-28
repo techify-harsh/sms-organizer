@@ -75,6 +75,7 @@ data class MessageMeta(
     val bodyHash: String,
     val delivery: String? = null, // DeliveryStatus, outgoing only
     val createdAt: Long,
+    @ColumnInfo(defaultValue = "-1") val subId: Int = -1, // v6: the SIM it came in on or went out from; -1 when unknown
 )
 
 @Fts4(notIndexed = ["smsId"])
@@ -183,4 +184,20 @@ data class BackupRecord(
     val sizeBytes: Long,
     val status: String, // done | failed | restored
     val createdAt: Long,
+)
+
+/** v6, fix #5: a deleted message, kept 30 days so it can be put back. A full copy, because the provider row is gone. */
+@Entity(tableName = "bin", indices = [Index(value = ["deletedAt"])])
+data class BinnedSms(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val address: String,
+    val senderFamily: String,
+    val displayName: String,
+    val body: String,
+    val date: Long,
+    val type: Int,
+    val read: Boolean,
+    val subId: Int,
+    val starred: Boolean,
+    val deletedAt: Long,
 )

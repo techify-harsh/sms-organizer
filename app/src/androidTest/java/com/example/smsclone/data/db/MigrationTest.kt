@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
-    private val latest = 5
+    private val latest = 6
 
     @get:Rule
     val helper = MigrationTestHelper(
@@ -36,6 +36,7 @@ class MigrationTest {
     @Test fun from2() = migrateFrom(2)
     @Test fun from3() = migrateFrom(3)
     @Test fun from4() = migrateFrom(4)
+    @Test fun from5() = migrateFrom(5)
 
     private fun migrateFrom(version: Int) {
         val name = "migration-from-$version.db"
@@ -62,6 +63,10 @@ class MigrationTest {
                 assertEquals(1, c.getInt(0))
                 if (version < 4) assertTrue(c.isNull(1)) else assertEquals(DeliveryStatus.DELIVERED, c.getString(1))
             }
+            query("select subId from messages_meta where smsId = 901").use { c ->
+                assertTrue(c.moveToFirst()); assertEquals("old rows read as SIM unknown", -1, c.getInt(0))
+            }
+            query("select count(*) from bin").use { c -> c.moveToFirst(); assertEquals("the bin starts empty", 0, c.getInt(0)) }
             query("select count(*) from sender_rules where pattern = '+919800000041' and createdBy = 'user' and moveFuture = 1").use { c ->
                 c.moveToFirst(); assertEquals(1, c.getInt(0))
             }

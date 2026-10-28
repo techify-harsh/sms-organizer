@@ -204,6 +204,7 @@ class MainActivity : ComponentActivity() {
                     onRequestDefault = { requestDefaultRole() },
                     onOpenNotificationSettings = { openNotificationSettings() },
                     onOpenPhoneGuide = { nav.navigate("settings/phone-guide") },
+                    onOpenBin = { nav.navigate("bin") },
                 )
             }
             composable("list/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
@@ -251,6 +252,7 @@ class MainActivity : ComponentActivity() {
                 val vm: NotificationSettingsViewModel = viewModel()
                 NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() }, onOpenPhoneGuide = { nav.navigate("settings/phone-guide") })
             }
+            composable("bin") { val bvm: com.example.smsclone.ui.lists.BinViewModel = viewModel(); com.example.smsclone.ui.lists.BinScreen(bvm, onBack = { nav.popBackStack() }) }
             composable("settings/phone-guide") { PhoneGuideScreen(onBack = { nav.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
             composable(
