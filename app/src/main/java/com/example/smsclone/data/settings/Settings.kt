@@ -62,6 +62,8 @@ class Settings(private val context: Context) {
         val unreadOnly: Boolean = false,
         val groupMode: String = GroupMode.BULK,
         val classicLayout: Boolean = false,
+        /** Finance: amounts shown, or masked for when someone is looking over your shoulder. */
+        val financeShowBalance: Boolean = true,
     )
 
     val notify: Flow<Notify> = context.prefs.data.map { p ->
@@ -100,6 +102,7 @@ class Settings(private val context: Context) {
             unreadOnly = p[UNREAD_ONLY] ?: false,
             groupMode = p[GROUP_MODE] ?: GroupMode.BULK,
             classicLayout = p[CLASSIC_LAYOUT] ?: false,
+            financeShowBalance = p[FINANCE_SHOW_BALANCE] ?: true,
         )
     }
 
@@ -131,6 +134,7 @@ class Settings(private val context: Context) {
     suspend fun setWakeScreen(on: Boolean) = set(WAKE_SCREEN, on)
     suspend fun setGroupMode(v: String) = set(GROUP_MODE, v)
     suspend fun setClassicLayout(on: Boolean) = set(CLASSIC_LAYOUT, on)
+    suspend fun setFinanceShowBalance(on: Boolean) = set(FINANCE_SHOW_BALANCE, on)
 
     suspend fun setTheme(v: String) = set(THEME, v)
     suspend fun setUseSystemTheme(on: Boolean) = set(USE_SYSTEM_THEME, on)
@@ -186,6 +190,7 @@ class Settings(private val context: Context) {
         val WAKE_SCREEN = booleanPreferencesKey("wake_screen")
         val GROUP_MODE = stringPreferencesKey("group_mode")
         val CLASSIC_LAYOUT = booleanPreferencesKey("classic_layout")
+        val FINANCE_SHOW_BALANCE = booleanPreferencesKey("finance_show_balance")
         val MISSED_PROBLEM = stringPreferencesKey("missed_alert_problem")
         val MISSED_CHANNEL = stringPreferencesKey("missed_alert_channel")
         val MISSED_FROM = stringPreferencesKey("missed_alert_from")

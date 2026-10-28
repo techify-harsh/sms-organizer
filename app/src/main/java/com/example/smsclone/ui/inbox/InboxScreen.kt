@@ -91,6 +91,8 @@ fun InboxScreen(
     onOpenNotificationSettings: () -> Unit,
     onOpenPhoneGuide: () -> Unit = {},
     onOpenBin: () -> Unit = {},
+    onOpenFinanceAccount: (String) -> Unit = {},
+    startOnFinance: Boolean = false,
 ) {
     val c = AppTheme.colors
     val category by vm.category.collectAsStateWithLifecycle()
@@ -110,7 +112,7 @@ fun InboxScreen(
     var swipeDeleteFamily by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var selMenuOpen by remember { mutableStateOf(false) }
-    var bottomTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (startOnReminders) 1 else 0) }
+    var bottomTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (startOnReminders) 1 else if (startOnFinance) 2 else 0) }
     var moveSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -145,7 +147,7 @@ fun InboxScreen(
                 if (bottomTab == 0) ClassicCategoryBar(chips, selected = category, onSelect = { vm.select(it) })
             } else if (!selecting) {
                 NavigationBar(containerColor = c.surfaceBar) {
-                    listOf(R.string.title_messages, R.string.title_reminders).forEachIndexed { i, label ->
+                    listOf(R.string.title_messages, R.string.title_reminders, R.string.title_finance).forEachIndexed { i, label ->
                         NavigationBarItem(
                             selected = bottomTab == i,
                             onClick = { bottomTab = i },
@@ -162,11 +164,17 @@ fun InboxScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg)) {
-            val tabTitles = listOf(stringResource(R.string.title_messages), stringResource(R.string.title_reminders))
+            val tabTitles = listOf(stringResource(R.string.title_messages), stringResource(R.string.title_reminders), stringResource(R.string.title_finance))
             if (bottomTab == 1) {
                 val rvm: RemindersViewModel = viewModel()
                 if (classic) ClassicHomeHeader(stringResource(R.string.app_name), tabTitles, bottomTab, onSelectTab = { bottomTab = it })
                 RemindersTab(rvm, onOpenThread = onOpenThread, onOpenSettings = onOpenSettings, showHeader = !classic)
+                return@Column
+            }
+            if (bottomTab == 2) {
+                val fvm: com.example.smsclone.ui.finance.FinanceViewModel = viewModel()
+                if (classic) ClassicHomeHeader(stringResource(R.string.app_name), tabTitles, bottomTab, onSelectTab = { bottomTab = it })
+                com.example.smsclone.ui.finance.FinanceTab(fvm, onOpenAccount = onOpenFinanceAccount, onOpenSettings = onOpenSettings, showHeader = !classic)
                 return@Column
             }
 

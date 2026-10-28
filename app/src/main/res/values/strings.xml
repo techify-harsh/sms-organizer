@@ -405,4 +405,47 @@
     <string name="sim_all">All SIMs</string>
     <string name="sim_filter_on">Showing chats on SIM %1$d only.</string>
     <string name="sim_show_all">Show all</string>
+
+    <!-- Finance tab: per-account, per-card and per-wallet balances read from bank SMS -->
+    <string name="title_finance">Finance</string>
+    <string name="finance_show_balance">Show balance</string>
+    <string name="finance_show_balance_hint">Read from your bank SMS. The real balance may differ.</string>
+    <string name="finance_accounts">Accounts</string>
+    <string name="finance_cards">Credit cards</string>
+    <string name="finance_wallets">Wallets</string>
+    <string name="finance_other">Not matched to an account</string>
+    <string name="finance_footer">Your SMS stay on this phone. Nothing is uploaded.</string>
+    <string name="finance_empty">No bank, card or wallet SMS yet. Balances show here once your bank texts you.</string>
+    <string name="finance_hidden">₹ ••••</string>
+    <string name="finance_no_balance">No balance in SMS</string>
+    <string name="finance_as_of">as of %1$s</string>
+    <string name="finance_avl_bal_as_of">Available balance as of %1$s</string>
+    <string name="finance_limit_as_of">Available limit as of %1$s</string>
+    <string name="finance_outstanding_as_of">Outstanding as of %1$s</string>
+    <string name="finance_last_seen">Last SMS %1$s</string>
+    <string name="finance_old">Old</string>
+    <string name="finance_due_on">Due %1$s · %2$s</string>
+    <string name="finance_due_paid">Paid · was due %1$s</string>
+    <string name="finance_messages_count">%1$d messages name no account</string>
+    <string name="finance_available_balance">Available balance</string>
+    <string name="finance_available_limit">Available limit</string>
+    <string name="finance_wallet_balance">Balance</string>
+    <string name="finance_outstanding">Outstanding</string>
+    <string name="finance_powered_by_sms">From your SMS. Actual details may differ.</string>
+    <string name="finance_tab_all">All</string>
+    <string name="finance_tab_credit">Credit</string>
+    <string name="finance_tab_debit">Debit</string>
+    <string name="finance_no_transactions">No transactions</string>
+    <string name="finance_total_due">Total due</string>
+    <string name="finance_min_due">Min due</string>
+    <string name="finance_due_date">Due on</string>
+    <string name="finance_statement_paid">Paid %1$s since this statement</string>
+    <string name="finance_row_debit">Debit</string>
+    <string name="finance_row_credit">Credit</string>
+    <string name="finance_row_bill_paid">Bill paid</string>
+    <string name="finance_row_reversal">Reversal</string>
+    <string name="finance_row_unparsed">Money message</string>
+    <string name="finance_refresh">Refresh</string>
+    <string name="finance_refreshed">Read your bank SMS again</string>
+    <string name="finance_open_statement">View statement</string>
 </resources>

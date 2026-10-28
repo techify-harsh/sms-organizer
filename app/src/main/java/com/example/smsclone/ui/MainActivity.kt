@@ -203,6 +203,16 @@ class MainActivity : ComponentActivity() {
                     onOpenNotificationSettings = { openNotificationSettings() },
                     onOpenPhoneGuide = { nav.navigate("settings/phone-guide") },
                     onOpenBin = { nav.navigate("bin") },
+                    onOpenFinanceAccount = { nav.navigate("finance/${Uri.encode(it)}") },
+                    startOnFinance = entry.arguments?.getString("tab") == "finance",
+                )
+            }
+            composable("finance/{key}", arguments = listOf(navArgument("key") { type = NavType.StringType })) { entry ->
+                val key = Uri.decode(entry.arguments?.getString("key").orEmpty())
+                val fvm: com.example.smsclone.ui.finance.FinanceViewModel = viewModel()
+                com.example.smsclone.ui.finance.FinanceAccountScreen(
+                    key = key, vm = fvm, onBack = { nav.popBackStack() },
+                    onOpenSms = { family, smsId -> nav.navigate("conversation/${Uri.encode(family)}?focus=$smsId") },
                 )
             }
             composable("list/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
