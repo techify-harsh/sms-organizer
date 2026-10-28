@@ -84,8 +84,8 @@ adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; slee
 check NH-H5 "$([ -z "$(missed)" ] && echo 1 || echo 0)" "the record clears once the switch is back on and the app is opened"
 crashes=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "$PKG")
 check CR-H1 "$([ "$crashes" = 0 ] && echo 1 || echo 0)" "no crashes in logcat for the package ($crashes)"
-# clean up the radio senders
-for a in VM-TSTOTP-S VM-TSTWEB-S AD-TSTOFR-P "+917700${T}01" "+917700${T}02"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
+# clean up the radio senders (the provider keeps a number in the form it was sent)
+for a in VM-TSTOTP-S VM-TSTWEB-S AD-TSTOFR-P "+917700${T}01" "+917700${T}02" "7700${T}01" "7700${T}02"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
 
 note "== total: $pass passed, $fail failed"
 [ "$fail" = 0 ]

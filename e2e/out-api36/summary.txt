@@ -8,7 +8,9 @@ PASS A11yScreensTest.everyScreenHasLabelledClickables
 PASS F01HealthTest.nh_h1_bannerNamesTheSenderAndTheSwitchAndDismisses
 PASS F01HealthTest.nh_h3_settingsLinksToThePhoneGuide
 PASS F01HealthTest.nh_h2_hiddenAlertLeadsToThePhoneGuide
-PASS F01LanguageTest.s01_h1_pickHindiThenThePhonesLanguage
+PASS F01IngestRaceTest.ir_e3_aReusedProviderIdIsANewMessage
+PASS F01IngestRaceTest.ir_e1_syncFirstThenReceiverStillNotifiesWithTheCard
+PASS F01IngestRaceTest.ir_e2_bothAtOnceMakeOneMessageAndOneCard
 PASS F01NotificationFocusTest.nf_h1_tapLandsOnThatMessageNotTheLatest
 PASS F01PersonalTest.f01_e3_doubleTapSendSendsOnce
 PASS F01PersonalTest.f01_e4_backClosesSelection
@@ -94,9 +96,10 @@ PASS F29ClassicTest.s29_h1_classicToggleSwapsTheChrome
 PASS F01-H2 personal SMS over the radio notifies on the People channel (1 on channel)
 PASS F02-H2 OTP over the radio posts the custom code notification (2 custom views)
 PASS F04-H1 promo over the radio lands on the quiet Offers channel
-PASS F01-N2 Delete from the shade removes the provider row (1 -> 0)
+PASS F01-N2 Delete from the shade removes the provider row (2 -> 1)
+PASS F02-H3 a WebOTP-format code alerts at once as a code
 PASS F10-E2 smsto: intent opens the conversation for that number
 PASS NH-H4 a message with notifications refused records the switch (PERMISSION)
 PASS NH-H5 the record clears once the switch is back on and the app is opened
 PASS CR-H1 no crashes in logcat for the package (0)
-== total: 99 passed, 0 failed
+== total: 102 passed, 0 failed
