@@ -7,8 +7,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,6 +21,8 @@ import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import com.example.smsclone.R
 import com.example.smsclone.data.db.Category
+import com.example.smsclone.data.db.FinanceEvent
+import com.example.smsclone.data.db.FinanceKind
 import com.example.smsclone.data.db.Reminder
 import com.example.smsclone.data.db.ReminderType
 import com.example.smsclone.data.db.ThreadMeta
@@ -77,8 +84,13 @@ class Notifier(private val context: Context) {
             else -> {
                 val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
                 val me = Person.Builder().setName(context.getString(R.string.me)).setKey("me").build()
-                val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
-                builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
+                val money = result.finance?.takeIf { it.kind == FinanceKind.TXN && it.amountPaise != null && it.direction != null }
+                if (money != null) {
+                    moneyContent(builder, money, result.financeAccount ?: thread.displayName, sms.body)
+                } else {
+                    val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
+                    builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
+                }
                 if (thread.category == Category.PERSONAL) {
                     val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY)
                         .setLabel(context.getString(R.string.action_reply)).build()
@@ -147,6 +159,39 @@ class Notifier(private val context: Context) {
             .putExtra(NotificationActionReceiver.EXTRA_REMINDER_ID, r.id)
             .putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, id)
         builder.addAction(0, context.getString(R.string.action_done), PendingIntent.getBroadcast(context, id * 11 + 8, done, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    /**
+     * A money SMS the way the original showed it: "- ₹30,300.90 TATAPAYMENTS" with the amount bold, red for money out
+     * and green for money in, then "From HDFC XX8045"; expanded, the full SMS under it. Custom views, because Android 16+
+     * drops colour and bold from a standard title; the plain title and text still go on the builder for the lock screen,
+     * the group summary and accessibility.
+     */
+    private fun moneyContent(builder: NotificationCompat.Builder, e: FinanceEvent, account: String, body: String) {
+        val debit = e.direction == "debit"
+        val amount = (if (debit) "- " else "+ ") + Extractors.rupees(e.amountPaise ?: 0)
+        val merchant = e.merchant?.takeIf { it.isNotBlank() }
+        val title = SpannableStringBuilder(amount).apply {
+            setSpan(ForegroundColorSpan(if (debit) MONEY_OUT else MONEY_IN), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            merchant?.let { append(" ").append(it) }
+        }
+        val plainTitle = listOfNotNull(amount, merchant).joinToString(" ")
+        val from = context.getString(R.string.notif_money_from, account)
+        val collapsed = RemoteViews(context.packageName, R.layout.notification_money).apply {
+            setTextViewText(R.id.money_title, title)
+            setTextViewText(R.id.money_from, from)
+        }
+        val expanded = RemoteViews(context.packageName, R.layout.notification_money_big).apply {
+            setTextViewText(R.id.money_title, title)
+            setTextViewText(R.id.money_from, from)
+            setTextViewText(R.id.money_body, body)
+        }
+        builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(collapsed)
+            .setCustomBigContentView(expanded)
+            .setContentTitle(plainTitle)
+            .setContentText(from)
     }
 
     private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, body: String, thread: ThreadMeta, id: Int) {
@@ -271,6 +316,9 @@ class Notifier(private val context: Context) {
         const val CHANNEL_REMINDERS = "reminders"
         const val CHANNEL_APP = "app"
         private const val BACKUP_ID = 0x3ffffff0
+        // Money out / in on the notification title. Saturated enough to read on both the light and the dark shade.
+        private const val MONEY_OUT = 0xFFE53935.toInt()
+        private const val MONEY_IN = 0xFF2E9E5B.toInt()
 
         fun createChannels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)

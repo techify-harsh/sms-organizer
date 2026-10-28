@@ -302,6 +302,9 @@ interface FinanceDao {
     @Query("select f.* from finance_events f join messages_meta m on m.smsId = f.smsId")
     suspend fun all(): List<FinanceEvent>
 
+    @Query("select * from finance_events where smsId = :smsId")
+    suspend fun get(smsId: Long): FinanceEvent?
+
     @Upsert
     suspend fun upsert(event: FinanceEvent)
 

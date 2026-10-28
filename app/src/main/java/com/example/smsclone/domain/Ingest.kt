@@ -5,6 +5,7 @@ import android.provider.Telephony.Sms
 import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.db.CategorySource
+import com.example.smsclone.data.db.FinanceEvent
 import com.example.smsclone.data.db.MessageFts
 import com.example.smsclone.data.db.MessageMeta
 import com.example.smsclone.data.db.Reminder
@@ -36,6 +37,10 @@ class Ingest(
         val isNew: Boolean,
         val reminder: Reminder? = null,
         val alreadyIngested: Boolean = false,
+        /** A money SMS the Finance parser read: amount, direction, merchant, for the notification. */
+        val finance: FinanceEvent? = null,
+        /** The account [finance] belongs to, as the Finance page names it ("HDFC XX8045"). */
+        val financeAccount: String? = null,
     )
 
     // One message at a time: the receiver and the sync that runs when the app opens can reach the same row together,
@@ -119,14 +124,15 @@ class Ingest(
         )
         db.threads().upsert(thread)
         // Finance: a bank SMS becomes (or, under a reused id, stops being) a parsed money row.
-        if (inserted && sms.incoming) finance.record(sms, sender.family)
+        val recorded = if (inserted && sms.incoming) finance.record(sms, sender.family) else null
         val alreadyIngested = !inserted && db.messages().get(sms.id) != null
+        val money = recorded ?: if (alreadyIngested && sms.incoming) db.finance().get(sms.id) else null
         val reminder = when {
             inserted && sms.incoming && !thread.blocked -> try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
             alreadyIngested && sms.incoming -> db.reminders().bySourceSms(sms.id)
             else -> null
         }
-        return Result(thread, db.messages().get(sms.id) ?: meta, sms, inserted, reminder, alreadyIngested)
+        return Result(thread, db.messages().get(sms.id) ?: meta, sms, inserted, reminder, alreadyIngested, money, money?.let(finance::accountName))
     }
 
     /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */

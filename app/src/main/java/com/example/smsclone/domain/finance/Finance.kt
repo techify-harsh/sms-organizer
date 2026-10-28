@@ -3,7 +3,9 @@ package com.example.smsclone.domain.finance
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
+import com.example.smsclone.data.db.AccountKind
 import com.example.smsclone.data.db.AppDatabase
+import com.example.smsclone.data.db.FinanceEvent
 import com.example.smsclone.data.sms.ProviderSms
 import com.example.smsclone.data.sms.SenderNormalizer
 
@@ -17,14 +19,27 @@ class Finance(private val context: Context, private val db: AppDatabase) {
         FinanceParser(FinanceRules.parse(context.assets.open(FinanceRules.ASSET).bufferedReader().use { it.readText() }))
     }
 
-    /** A new (or replaced) message: keep, replace or drop its row. Never throws into Ingest. */
-    suspend fun record(sms: ProviderSms, family: String) {
-        if (!sms.incoming) return
-        try {
+    /** A new (or replaced) message: keep, replace or drop its row, and return it. Never throws into Ingest. */
+    suspend fun record(sms: ProviderSms, family: String): FinanceEvent? {
+        if (!sms.incoming) return null
+        return try {
             val out = parser.parse(sms.id, family, sms.body, sms.date)
             if (out.event != null) db.finance().upsert(out.event) else db.finance().delete(sms.id)
+            out.event
         } catch (e: Exception) {
             Log.w(TAG, "finance parse failed for ${sms.id}", e)
+            null
+        }
+    }
+
+    /** "HDFC XX8045", "HDFC PayZapp" or "HDFC": the same name the Finance page gives the account. */
+    fun accountName(e: FinanceEvent): String? {
+        val issuer = e.issuer ?: return null
+        val name = parser.rules.issuer(issuer)?.name ?: issuer
+        return when {
+            e.accountKind == AccountKind.WALLET -> listOfNotNull(name, e.label).joinToString(" ")
+            e.last4.isNullOrEmpty() -> name
+            else -> "$name XX${e.last4}"
         }
     }
 
