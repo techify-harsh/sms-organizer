@@ -70,5 +70,20 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6)
+    /** v7, Finance: parsed money SMS. Starts empty; the first sync parses every bank SMS already on the phone. */
+    val M6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `finance_events` (`smsId` INTEGER NOT NULL, `senderFamily` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                    "`direction` TEXT, `amountPaise` INTEGER, `issuer` TEXT, `accountKind` TEXT, `last4` TEXT, `label` TEXT, `accountKey` TEXT, " +
+                    "`merchant` TEXT, `balancePaise` INTEGER, `balanceKind` TEXT, `outstandingPaise` INTEGER, `totalDuePaise` INTEGER, " +
+                    "`minDuePaise` INTEGER, `dueDate` INTEGER, `confirmation` INTEGER NOT NULL, `eventDate` INTEGER NOT NULL, " +
+                    "`smsDate` INTEGER NOT NULL, `ruleId` TEXT NOT NULL, `rulesVersion` INTEGER NOT NULL, PRIMARY KEY(`smsId`))",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_events_accountKey_eventDate` ON `finance_events` (`accountKey`, `eventDate`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_finance_events_smsDate` ON `finance_events` (`smsDate`)")
+        }
+    }
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7)
 }

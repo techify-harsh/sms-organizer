@@ -16,13 +16,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Each exported schema (app/schemas, v1 to v4) is opened as it was, given a pinned, muted, moved thread with a
- * starred message and a user rule, then migrated to the latest version. Room validates the result against v5,
+ * Each exported schema (app/schemas, v1 to v6) is opened as it was, given a pinned, muted, moved thread with a
+ * starred message and a user rule, then migrated to the latest version. Room validates the result against v7,
  * and the flags must come through, read both as raw rows and through the real DAOs.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
-    private val latest = 6
+    private val latest = 7
 
     @get:Rule
     val helper = MigrationTestHelper(
@@ -37,6 +37,7 @@ class MigrationTest {
     @Test fun from3() = migrateFrom(3)
     @Test fun from4() = migrateFrom(4)
     @Test fun from5() = migrateFrom(5)
+    @Test fun from6() = migrateFrom(6)
 
     private fun migrateFrom(version: Int) {
         val name = "migration-from-$version.db"
@@ -67,6 +68,7 @@ class MigrationTest {
                 assertTrue(c.moveToFirst()); assertEquals("old rows read as SIM unknown", -1, c.getInt(0))
             }
             query("select count(*) from bin").use { c -> c.moveToFirst(); assertEquals("the bin starts empty", 0, c.getInt(0)) }
+            query("select count(*) from finance_events").use { c -> c.moveToFirst(); assertEquals("finance starts empty, the first sync fills it", 0, c.getInt(0)) }
             query("select count(*) from sender_rules where pattern = '+919800000041' and createdBy = 'user' and moveFuture = 1").use { c ->
                 c.moveToFirst(); assertEquals(1, c.getInt(0))
             }
@@ -84,6 +86,7 @@ class MigrationTest {
                 assertNull(t.categoryReason)
                 assertTrue(db.messages().get(901)!!.starred)
                 if (version >= 2) assertEquals("Airtel", db.reminders().get(7)!!.vendor)
+                assertEquals(0, db.finance().count())
             }
         } finally {
             db.close()

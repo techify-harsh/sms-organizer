@@ -203,3 +203,61 @@ data class BinnedSms(
     val starred: Boolean,
     val deletedAt: Long,
 )
+
+/** What a money SMS turned out to be. Txn moves money; balance only reports one; the rest are card dues and payments. */
+object FinanceKind {
+    const val TXN = "txn"
+    const val BALANCE = "balance"
+    const val BILL_PAYMENT = "bill-payment"
+    const val STATEMENT = "statement"
+    const val REVERSAL = "reversal"
+    /** A money SMS from a bank that no rule understood: kept and shown, never dropped. */
+    const val UNPARSED = "unparsed"
+}
+
+object AccountKind {
+    const val ACCOUNT = "account"
+    const val CARD = "card"
+    const val WALLET = "wallet"
+}
+
+object BalanceKind {
+    const val AVAILABLE = "available"
+    const val LIMIT = "limit"
+    const val OUTSTANDING = "outstanding"
+}
+
+/**
+ * v7, Finance: one parsed money SMS. The Finance tab is a view over these rows, so a better rule re-parses history
+ * without touching the screen. [accountKey] is issuer|kind|last digits (or the wallet's name); null when the SMS names
+ * no account. [confirmation]: a "payment processed" notice that may repeat a spend already counted (standing
+ * instructions, autopay); the ledger shows it only when no matching spend exists.
+ */
+@Entity(
+    tableName = "finance_events",
+    indices = [Index(value = ["accountKey", "eventDate"]), Index(value = ["smsDate"])],
+)
+data class FinanceEvent(
+    @PrimaryKey val smsId: Long,
+    val senderFamily: String,
+    val kind: String,
+    val direction: String?, // "debit" | "credit"
+    val amountPaise: Long?,
+    val issuer: String?,
+    val accountKind: String?,
+    val last4: String?,
+    val label: String?, // wallet name, e.g. "PayZapp"
+    val accountKey: String?,
+    val merchant: String?,
+    val balancePaise: Long?,
+    val balanceKind: String?,
+    val outstandingPaise: Long?,
+    val totalDuePaise: Long?,
+    val minDuePaise: Long?,
+    val dueDate: Long?,
+    val confirmation: Boolean,
+    val eventDate: Long,
+    val smsDate: Long,
+    val ruleId: String,
+    val rulesVersion: Int,
+)

@@ -292,3 +292,28 @@ interface BinDao {
     @Query("delete from bin")
     suspend fun clear()
 }
+
+@Dao
+interface FinanceDao {
+    /** Only events whose SMS is still here: deletes, the bin and reused provider ids drop out without bookkeeping. */
+    @Query("select f.* from finance_events f join messages_meta m on m.smsId = f.smsId")
+    fun observeAll(): Flow<List<FinanceEvent>>
+
+    @Query("select f.* from finance_events f join messages_meta m on m.smsId = f.smsId")
+    suspend fun all(): List<FinanceEvent>
+
+    @Upsert
+    suspend fun upsert(event: FinanceEvent)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(events: List<FinanceEvent>)
+
+    @Query("delete from finance_events where smsId = :smsId")
+    suspend fun delete(smsId: Long)
+
+    @Query("delete from finance_events")
+    suspend fun deleteAll()
+
+    @Query("select count(*) from finance_events")
+    suspend fun count(): Int
+}
