@@ -17,6 +17,8 @@ for m in re.finditer(r"<node[^>]*?(?:text|content-desc)=\"([^\"]{1,70})\"[^>]*?b
     t,x1,y1,x2,y2=m.groups()
     if t.strip(): print(t[:60], (int(x1)+int(x2))//2, (int(y1)+int(y2))//2)'; }
 titles(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -E "android.title=|android.text=" | sed 's/.*String (//; s/)$//'; }
+# Polls up to 10 s: on Android 17 the first SMS after the specs reaches a cold, frozen app process.
+waitfor(){ for _ in $(seq 1 20); do eval "$1" >/dev/null 2>&1 && return 0; sleep 0.5; done; return 1; }
 chan(){ adb shell dumpsys notification --noredact 2>/dev/null | grep -c "pkg=$PKG.*channel=$1"; }
 
 if [ "${SKIP_BUILD:-0}" != 1 ]; then
@@ -40,28 +42,30 @@ note "== radio checks"
 adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 2
 adb shell input keyevent 3; sleep 1   # home, so notifications are not swallowed by an open thread
 T=$(date +%s | tail -c 5)
-adb emu sms send 7700${T}01 "Radio test: personal hello" >/dev/null; sleep 2
+adb emu sms send 7700${T}01 "Radio test: personal hello" >/dev/null; waitfor 'titles | grep -q "Radio test: personal hello"' 
 check F01-H2 "$(titles | grep -c "Radio test: personal hello")" "personal SMS over the radio notifies on the People channel ($(chan personal) on channel)"
-adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; sleep 2
+adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; waitfor 'titles | grep -q "Code 775533"' 
 check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=com.example.smsclone') custom views)"
-# The WebOTP form Android 17 holds back for 3 hours from apps that are not the default SMS app: it must alert at once here.
-adb emu sms send VM-TSTWEB-S "629104 is your Example code. @example.com #629104" >/dev/null; sleep 3
-check F02-H3 "$(titles | grep -c 'Code 629104')" "a WebOTP-format code alerts at once as a code"
 adb emu sms send AD-TSTOFR-P "Radio promo: 50% off. Reply STOP" >/dev/null; sleep 2
 check F04-H1 "$([ "$(chan promotions)" -ge 1 ] && echo 1 || echo 0)" "promo over the radio lands on the quiet Offers channel"
 before=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
 adb shell cmd statusbar expand-notifications; sleep 1.5
-D=$(dumpui | grep -E "^Delete " | head -1); X=$(echo $D | awk '{print $2}'); Y=$(echo $D | awk '{print $3}')
+# The Delete under the code notification: Android 11+ lifts the personal message into "Conversations" above it.
+D=$(dumpui | awk '/^Code from TSTOTP /{oy=$NF} /^Delete /{ if (oy && $NF > oy && (!best || $NF < by)) { best=$0; by=$NF } } END { print best }')
+X=$(echo $D | awk '{print $(NF-1)}'); Y=$(echo $D | awk '{print $NF}')
 if [ -n "$X" ]; then adb shell input tap $X $Y; sleep 2; fi; adb shell cmd statusbar collapse
 after=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
 check F01-N2 "$([ -n "$X" ] && [ "$after" -lt "$before" ] && echo 1 || echo 0)" "Delete from the shade removes the provider row ($before -> $after)"
+# The WebOTP form Android 17 holds back for 3 hours from apps that are not the default SMS app: it must alert at once here.
+adb emu sms send VM-TSTWEB-S "629104 is your Example code. @example.com #629104" >/dev/null; waitfor 'titles | grep -q "Code 629104"' 
+check F02-H3 "$(titles | grep -c 'Code 629104')" "a WebOTP-format code alerts at once as a code"
 adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity -a android.intent.action.SENDTO -d smsto:9876543210 >/dev/null 2>&1; sleep 2.5
 check F10-E2 "$(dumpui | grep -c '98765 43210')" "smsto: intent opens the conversation for that number"
 adb shell input keyevent 4
 # Fix #1: take the permission away, send a message, and the app must record which switch stopped the alert; give it back and the record clears.
 missed(){ adb shell run-as $PKG cat files/datastore/settings.preferences_pb 2>/dev/null | strings -n 3 | grep -A1 missed_alert_problem | tail -1; }
 adb shell pm revoke $PKG android.permission.POST_NOTIFICATIONS; sleep 1
-adb emu sms send 7700${T}02 "Radio test: silent hello" >/dev/null; sleep 4
+adb emu sms send 7700${T}02 "Radio test: silent hello" >/dev/null; waitfor '[ -n "$(missed)" ]' 
 check NH-H4 "$(missed | grep -c PERMISSION)" "a message with notifications refused records the switch ($(missed))"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 3; adb shell input keyevent 3; sleep 1

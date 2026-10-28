@@ -12,3 +12,5 @@ captures/
 
 # e2e runner output
 e2e/out/
+e2e/out/
+e2e/out-api*/instrument*.txt

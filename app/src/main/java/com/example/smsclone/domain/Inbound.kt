@@ -25,7 +25,8 @@ class Inbound(
         val sentAt = messages[0].timestampMillis
         val id = store.insertIncoming(address, body, System.currentTimeMillis(), sentAt, subscriptionId) ?: return
         val result = ingest.ingest(id) ?: return
-        if (!result.isNew || result.thread.muted || result.thread.blocked) return
+        // A row the app-open sync ingested first is still this arrival; a duplicate the unique index refused is not.
+        if (!(result.isNew || result.alreadyIngested) || result.thread.muted || result.thread.blocked) return
         val prefs = settings.notifyNow()
         val wanted = when {
             result.message.otpCode != null -> prefs.otp

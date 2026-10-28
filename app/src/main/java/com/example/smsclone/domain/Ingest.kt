@@ -14,6 +14,8 @@ import com.example.smsclone.data.sms.ProviderSms
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
 import com.example.smsclone.domain.reminders.Reminders
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 
 /** Turns one provider row into Room rows: thread, message meta, FTS mirror. Idempotent per sms id. */
@@ -24,14 +26,28 @@ class Ingest(
     private val contacts: ContactResolver,
     private val reminders: Reminders,
 ) {
-    data class Result(val thread: ThreadMeta, val message: MessageMeta, val sms: ProviderSms, val isNew: Boolean, val reminder: Reminder? = null)
+    /** [alreadyIngested]: this very provider row was ingested a moment earlier (the foreground sync can win the race). */
+    data class Result(
+        val thread: ThreadMeta,
+        val message: MessageMeta,
+        val sms: ProviderSms,
+        val isNew: Boolean,
+        val reminder: Reminder? = null,
+        val alreadyIngested: Boolean = false,
+    )
+
+    // One message at a time: the receiver and the sync that runs when the app opens can reach the same row together,
+    // and the loser used to see "not new" (no notification) and no card.
+    private val lock = Mutex()
 
     suspend fun ingest(smsId: Long): Result? {
         val sms = store.get(smsId) ?: return null
         return ingest(sms)
     }
 
-    suspend fun ingest(sms: ProviderSms, rulesCache: List<SenderRule>? = null): Result? {
+    suspend fun ingest(sms: ProviderSms, rulesCache: List<SenderRule>? = null): Result? = lock.withLock { ingestLocked(sms, rulesCache) }
+
+    private suspend fun ingestLocked(sms: ProviderSms, rulesCache: List<SenderRule>?): Result? {
         seedBuiltinRules()
         val rules = rulesCache ?: db.rules().all()
         val sender = SenderNormalizer.normalize(sms.address)
@@ -64,6 +80,13 @@ class Ingest(
             createdAt = now,
             subId = sms.subId,
         )
+        // The provider reuses ids once its newest rows are deleted, by another app or by hand. A Room row under this id
+        // with another body or sender belongs to the old message: drop it, or this arrival reads as "already seen".
+        db.messages().get(sms.id)?.takeIf { it.bodyHash != meta.bodyHash || it.address != meta.address }?.let {
+            db.reminders().deleteForMessages(listOf(sms.id))
+            db.messages().deleteFts(listOf(sms.id))
+            db.messages().delete(listOf(sms.id))
+        }
         val inserted = db.messages().insertIgnore(meta) != -1L
         if (inserted) db.messages().insertFts(MessageFts(sms.id, sms.body))
 
@@ -93,10 +116,13 @@ class Ingest(
             updatedAt = now,
         )
         db.threads().upsert(thread)
-        val reminder = if (inserted && sms.incoming && !thread.blocked) {
-            try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
-        } else null
-        return Result(thread, meta, sms, inserted, reminder)
+        val alreadyIngested = !inserted && db.messages().get(sms.id) != null
+        val reminder = when {
+            inserted && sms.incoming && !thread.blocked -> try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
+            alreadyIngested && sms.incoming -> db.reminders().bySourceSms(sms.id)
+            else -> null
+        }
+        return Result(thread, db.messages().get(sms.id) ?: meta, sms, inserted, reminder, alreadyIngested)
     }
 
     /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */

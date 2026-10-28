@@ -181,6 +181,9 @@ interface RuleDao {
 
 @Dao
 interface ReminderDao {
+    @Query("select * from reminders where sourceSmsId = :smsId limit 1")
+    suspend fun bySourceSms(smsId: Long): Reminder?
+
     @Query("select * from reminders where status = 'active' order by case when dueAt is null then 1 else 0 end, dueAt asc, scheduledAt asc")
     fun observeActive(): Flow<List<Reminder>>
 
