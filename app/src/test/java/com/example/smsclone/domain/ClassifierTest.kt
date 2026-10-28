@@ -56,8 +56,8 @@ class ClassifierTest {
     @Test
     fun headerDecisionsCarryTheSuffix() {
         assertEquals(Classifier.Decision(Category.PROMOTIONS, CategorySource.HEADER, "P"), decide("AD-SHOPZY-P", "Hello"))
-        assertEquals(Classifier.Decision(Category.TRANSACTIONS, CategorySource.HEADER, "S"), decide("VM-HDFCBK-S", "Big sale, 50% off"))
-        assertEquals("T", decide("JD-ICICIT-T", "Your OTP is 123456").reason)
+        assertEquals(Classifier.Decision(Category.TRANSACTIONS, CategorySource.HEADER, "S"), decide("VM-SWIGGY-S", "Your order is on the way"))
+        assertEquals("T", decide("JD-AMAZON-T", "Your OTP is 123456").reason)
         assertEquals("G", decide("VK-UIDAI-G", "Aadhaar update").reason)
     }
 
@@ -70,7 +70,7 @@ class ClassifierTest {
         val builtin = decide("VM-SHOPZY", "New arrivals. Reply STOP to opt out", listOf(rule("reply stop")))
         assertEquals("reply stop", builtin.reason)
         val pinned = decide("VM-SHOPZY", "Rs 499 debited for your order. Use code NEXT10 next time", listOf(rule("use code")))
-        assertEquals(Category.TRANSACTIONS, pinned.category)
+        assertEquals("money that moved beats the offer wording", Category.FINANCE, pinned.category)
         assertEquals("debited", pinned.reason)
     }
 
@@ -83,4 +83,34 @@ class ClassifierTest {
     }
 
     private fun rule(pattern: String) = SenderRule(pattern = pattern, matchType = "keyword", category = Category.PROMOTIONS, createdBy = "builtin", createdAt = 0)
+
+    // ----- Finance -----
+
+    @Test
+    fun banksCardsAndPaymentAppsGoToFinance() {
+        assertEquals(Classifier.Decision(Category.FINANCE, CategorySource.KEYWORD, "sender:HDFCBK"), decide("VM-HDFCBK-S", "Your OTP for login is 123456"))
+        assertEquals(Category.FINANCE, decide("JD-ICICIT-T", "OTP 445566 for txn of Rs 2,000").category)
+        assertEquals("an unlisted bank by its ID", Category.FINANCE, decide("AD-MAHABK-S", "Statement ready").category)
+        assertEquals(Category.FINANCE, decide("VM-PHONPE", "Payment successful").category)
+        assertEquals(Category.FINANCE, decide("BP-ZERODH-S", "Contract note for 28-10-2026").category)
+    }
+
+    @Test
+    fun moneyWordsWithAnAmountGoToFinance() {
+        val upi = decide("VM-PAYZAP-S", "Rs 250.00 debited from A/c XX1234 via UPI to swiggy@ybl")
+        assertEquals(Category.FINANCE, upi.category)
+        assertEquals("debited", upi.reason)
+        assertEquals(Category.FINANCE, decide("VM-HATHWY-S", "Bill amount Rs 850 for account 7788 due on 20-12-2026").category)
+        assertEquals("a refund on a shop's ID", Category.FINANCE, decide("VM-AMAZON-S", "Refund of Rs 499 credited to your card").category)
+    }
+
+    @Test
+    fun whatStaysOutOfFinance() {
+        assertEquals("promo suffix wins", Category.PROMOTIONS, decide("AD-HDFCBK-P", "Pre-approved loan of Rs 5 lakh").category)
+        assertEquals("a loan ad without a suffix", Category.PROMOTIONS, decide("VM-LOANZY", "Get a personal loan up to Rs 5 lakh, flat 10% off on fees").category)
+        assertEquals("people stay people", Category.PERSONAL, decide("9876543210", "Sent you Rs 500 on UPI").category)
+        assertEquals("an order, not money", Category.TRANSACTIONS, decide("VM-AMAZON-S", "Your order of Rs 499 has shipped").category)
+        assertEquals("no amount, no Finance", Category.TRANSACTIONS, decide("VM-IRCTCI", "Your account password was changed").category)
+        assertEquals("'emi' inside a word", Category.TRANSACTIONS, decide("VM-CLINIC", "Reminder: appointment fee Rs 300 tomorrow").category)
+    }
 }

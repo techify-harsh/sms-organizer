@@ -6,11 +6,14 @@ import com.example.smsclone.data.db.SenderRule
 import com.example.smsclone.data.sms.SenderNormalizer
 
 /**
- * Rules-based category decision. Precedence: user rule > TRAI header suffix > phone number
- * > keyword rules on alphanumeric headers > transactions by default for headers.
+ * Rules-based category decision. Precedence: user rule > TRAI -P suffix > phone number > Finance (a money sender, or
+ * money wording with an amount) > other TRAI suffixes > keyword rules on alphanumeric headers > Updates by default.
  * Returns the category and why, so Settings can explain it and replica-diff can measure it.
  */
 object Classifier {
+
+    /** Reason prefix when the sender itself is a bank or other money sender ("sender:HDFCBK"). */
+    const val SENDER_REASON = "sender:"
 
     /** A phone number whose incoming messages read like offers this many times gets the "Move to Offers" banner. */
     const val PROMO_SUGGEST_THRESHOLD = 3
@@ -31,6 +34,34 @@ object Classifier {
     )
     private val amount = Regex("(rs\\.?|inr|₹)\\s?[0-9][0-9,]*(\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE)
 
+    /** Sender IDs of banks, cards, payment apps, brokers, fund registrars and insurers. Any ID ending in BK or BNK counts too. */
+    private val financeSenders = setOf(
+        "SBIINB", "SBIPSG", "SBMSMS", "CBSSBI", "SBICRD", "SBIUPI", "ICICIB", "ICICIT", "AXISBN", "KOTAKB", "KOTAKM",
+        "YESBNK", "IDFCFB", "INDUSB", "INDUSL", "PNBSMS", "BOBTXN", "BOBSMS", "CANBNK", "UNIONB", "IOBCHN", "FEDBNK",
+        "RBLBNK", "AUBANK", "BANDHN", "CITIBK", "SCBANK", "HSBCIN", "AMEXIN", "DBSBNK", "PAYTMB", "AIRBNK", "JIOPBK",
+        "SLCEIT", "HDFCCC", "ONECRD", "PHONPE", "GPAYIN", "PAYTM", "MOBIKW", "CREDIN", "CREDCL", "BHIMUP", "NPCIUP",
+        "CAMSMF", "KFINTK", "NSDLCA", "CDSLIN", "CDSLTX", "ZERODH", "GROWWS", "UPSTOX", "ANGELB", "LICIND", "HDFCLI",
+        "ICICIP", "SBILIF", "BAJAJF", "BFLFIN", "TATACP", "HDFCMF", "SBIMFD",
+    )
+    private val financeWords = Regex(
+        "\\b(debited|credited|a/c|acct|account no|avl bal|available bal|upi|neft|imps|rtgs|card ending|credit card|" +
+            "debit card|emi|loan|sip|mutual fund|folio|demat|premium|policy no|txn|transaction|spent|withdrawn|" +
+            "deposited|statement|amount due|bill amount|minimum due|autopay|mandate|refund)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** In a message with offer wording, only money that actually moved counts: "get a credit card, Rs 500 cashback" is an ad. */
+    private val moneyMoved = Regex(
+        "\\b(debited|credited|spent|withdrawn|deposited|txn|transaction|refunded|refund|amount due|bill amount|minimum due)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun isFinanceSender(family: String): Boolean =
+        family in financeSenders || family.endsWith("BK") || family.endsWith("BNK") || family.contains("BANK")
+
+    /** The money word that put a message in Finance, or null: it needs an amount too, so "your account is ready" is not money. */
+    fun financeWord(body: String): String? = if (amount.containsMatchIn(body)) financeWords.find(body)?.value else null
+
     fun classify(sender: SenderNormalizer.Sender, address: String, body: String, rules: List<SenderRule>): Decision {
         val lower = body.lowercase()
         val addr = address.uppercase()
@@ -39,12 +70,22 @@ object Classifier {
             return Decision(it.category, CategorySource.USER, it.createdAt.toString())
         }
 
-        when (val suffix = sender.headerSuffix) {
-            'P' -> return Decision(Category.PROMOTIONS, CategorySource.HEADER, "P")
-            'S', 'T', 'G' -> return Decision(Category.TRANSACTIONS, CategorySource.HEADER, suffix.toString())
-        }
+        if (sender.headerSuffix == 'P') return Decision(Category.PROMOTIONS, CategorySource.HEADER, "P")
 
         if (sender.isPhone) return Decision(Category.PERSONAL, CategorySource.DEFAULT)
+
+        if (isFinanceSender(sender.family)) return Decision(Category.FINANCE, CategorySource.KEYWORD, SENDER_REASON + sender.family)
+        // Money wording counts unless the message is an offer that only mentions money in passing.
+        financeWord(body)?.let { word ->
+            val offerWording = promoKeywords.any { lower.contains(it) }
+            if (sender.headerSuffix != null || !offerWording || moneyMoved.containsMatchIn(body)) {
+                return Decision(Category.FINANCE, CategorySource.KEYWORD, word)
+            }
+        }
+
+        when (val suffix = sender.headerSuffix) {
+            'S', 'T', 'G' -> return Decision(Category.TRANSACTIONS, CategorySource.HEADER, suffix.toString())
+        }
 
         rules.filter { it.createdBy == "builtin" }.firstOrNull { it.matches(sender, addr, lower) }?.let {
             if (it.category == Category.PROMOTIONS && looksTransactional(body)) {

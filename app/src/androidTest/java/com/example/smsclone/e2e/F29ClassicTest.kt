@@ -54,7 +54,7 @@ class F29ClassicTest {
 
         // Messages and Reminders are tabs in the top bar; the categories are tabs in the bottom bar.
         h.waitFor(10_000, "classic tabs") { tabCount("Messages") == 1 && tabCount("Reminders") == 1 && isClassic() }
-        listOf("People", "Updates", "Offers", "Starred").forEach { assertEquals(it, 1, tabCount(it)) }
+        listOf("People", "Finance", "Updates", "Offers", "Starred").forEach { assertEquals(it, 1, tabCount(it)) }
         h.selectTab("People")
         h.waitForDescription("${SenderNormalizer.displayPhone(number)},")
         h.assertClickablesLabelled("classic inbox")

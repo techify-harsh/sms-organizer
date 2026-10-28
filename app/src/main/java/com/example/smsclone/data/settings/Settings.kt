@@ -21,7 +21,7 @@ object FontSize { const val SMALL = "small"; const val NORMAL = "normal"; const 
 object SwipeAction { const val NONE = "none"; const val MARK_READ = "mark_read"; const val MARK_UNREAD = "mark_unread"; const val MOVE_TO = "move_to"; const val ARCHIVE = "archive"; const val DELETE = "delete"
     val ALL = listOf(NONE, MARK_READ, MARK_UNREAD, MOVE_TO, ARCHIVE, DELETE) }
 object AutoBackup { const val OFF = "off"; const val DAILY = "daily"; const val WEEKLY = "weekly"; val ALL = listOf(OFF, DAILY, WEEKLY) }
-object DefaultFolder { const val LAST = "last"; val ALL = listOf(LAST, "personal", "transactions", "promotions") }
+object DefaultFolder { const val LAST = "last"; val ALL = listOf(LAST, "personal", "finance", "transactions", "promotions") }
 /** S28: what a compose to several people does. Bulk: one thread per person (one SMS each). Chat: one group thread. */
 object GroupMode { const val BULK = "bulk"; const val CHAT = "chat"; val ALL = listOf(CHAT, BULK) }
 val RETENTION_CHOICES = listOf(0, 7, 30, 90)

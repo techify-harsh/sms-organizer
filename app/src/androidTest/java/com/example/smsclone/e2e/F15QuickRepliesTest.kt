@@ -61,7 +61,7 @@ class F15QuickRepliesTest {
     @Test
     fun qr_h3_brandThreadsHaveNoStrip() {
         h.receive("VM-TSTQRB-S", "Rs.10 debited from a/c **1234.")
-        h.selectTab("Updates")
+        h.selectTab("Finance")
         h.openThread("TSTQRB")
         h.waitForText("Write a message")
         assertEquals(0, rule.onAllNodesWithText("Quick replies").fetchSemanticsNodes().size)

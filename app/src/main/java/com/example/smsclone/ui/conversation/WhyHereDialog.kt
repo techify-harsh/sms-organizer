@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.conversation
 
+import com.example.smsclone.domain.Classifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,7 @@ fun WhyHereDialog(category: String, source: String, reason: String?, onMove: () 
 @Composable
 private fun categoryName(category: String): String = stringResource(
     when (category) {
+        Category.FINANCE -> R.string.tab_finance
         Category.TRANSACTIONS -> R.string.tab_transactions
         Category.PROMOTIONS -> R.string.tab_promotions
         else -> R.string.tab_personal
@@ -46,6 +48,9 @@ private fun explanation(category: String, source: String, reason: String?): Stri
     }
     CategorySource.KEYWORD -> when {
         reason == null -> stringResource(R.string.why_keyword_unknown).format(categoryName(category))
+        category == Category.FINANCE && reason.startsWith(Classifier.SENDER_REASON) ->
+            stringResource(R.string.why_finance_sender).format(reason.removePrefix(Classifier.SENDER_REASON))
+        category == Category.FINANCE -> stringResource(R.string.why_finance_words).format(reason)
         category == Category.PROMOTIONS -> stringResource(R.string.why_keyword_promo).format(reason)
         else -> stringResource(R.string.why_keyword_transaction).format(reason)
     }

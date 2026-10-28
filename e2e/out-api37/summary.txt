@@ -1,3 +1,4 @@
+== build
 == instrumented specs
 PASS MigrationTest.from1
 PASS MigrationTest.from2
@@ -23,8 +24,9 @@ PASS F02OtpTest.f02_h1_copyCodeLinkUnderTheBubble
 PASS F03F04ClassifyTest.f04_e1_promoFromARawNumberStaysInPeople
 PASS F03F04ClassifyTest.f04_h1_promoHeaderGoesToOffers
 PASS F03F04ClassifyTest.f03_e1_twoHeadersOneBrandOneRow
-PASS F03F04ClassifyTest.f03_h1_bankAlertGoesToUpdatesUnderTheBrand
+PASS F03F04ClassifyTest.f03_h2_oldUpdatesChatsMoveToFinanceOnce
 PASS F03F04ClassifyTest.f04_h2_promoWordsWithoutSuffixGoToOffers
+PASS F03F04ClassifyTest.f03_h1_bankAlertGoesToFinanceUnderTheBrand
 PASS F05BillTest.f05_h1_billCardWithPayAndDone
 PASS F05BillTest.f05_e1_resentBillUpdatesTheSameCard
 PASS F06CardsTest.f06_n1_cancellationMakesNoCard
@@ -102,4 +104,4 @@ PASS F10-E2 smsto: intent opens the conversation for that number
 PASS NH-H4 a message with notifications refused records the switch (PERMISSION)
 PASS NH-H5 the record clears once the switch is back on and the app is opened
 PASS CR-H1 no crashes in logcat for the package (0)
-== total: 101 passed, 1 failed
+== total: 102 passed, 1 failed

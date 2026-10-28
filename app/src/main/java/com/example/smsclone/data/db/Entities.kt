@@ -10,7 +10,9 @@ object Category {
     const val PERSONAL = "personal"
     const val TRANSACTIONS = "transactions"
     const val PROMOTIONS = "promotions"
-    val ALL = listOf(PERSONAL, TRANSACTIONS, PROMOTIONS)
+    /** Banks, cards, UPI and wallets, loans, investments, insurance and bills. Split out of Updates on Harsh's ask. */
+    const val FINANCE = "finance"
+    val ALL = listOf(PERSONAL, FINANCE, TRANSACTIONS, PROMOTIONS)
 }
 
 object CategorySource {

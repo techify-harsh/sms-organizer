@@ -120,6 +120,7 @@ fun InboxScreen(
 
     val chips = listOf(
         ChipItem(Category.PERSONAL, stringResource(R.string.tab_personal), (unread[Category.PERSONAL] ?: 0) > 0),
+        ChipItem(Category.FINANCE, stringResource(R.string.tab_finance), (unread[Category.FINANCE] ?: 0) > 0),
         ChipItem(Category.TRANSACTIONS, stringResource(R.string.tab_transactions), (unread[Category.TRANSACTIONS] ?: 0) > 0),
         ChipItem(Category.PROMOTIONS, stringResource(R.string.tab_promotions), (unread[Category.PROMOTIONS] ?: 0) > 0),
         ChipItem(TAB_STARRED, stringResource(R.string.tab_starred)),
@@ -255,11 +256,12 @@ fun InboxScreen(
             val emptyText = when {
                 unreadOnly -> R.string.empty_unread
                 category == Category.PERSONAL -> R.string.empty_personal
+                category == Category.FINANCE -> R.string.empty_finance
                 category == Category.TRANSACTIONS -> R.string.empty_transactions
                 else -> R.string.empty_promotions
             }
             // S11: either the whole list swipes between tabs, or each row swipes for an action.
-            val tabOrder = listOf(Category.PERSONAL, Category.TRANSACTIONS, Category.PROMOTIONS, TAB_STARRED)
+            val tabOrder = listOf(Category.PERSONAL, Category.FINANCE, Category.TRANSACTIONS, Category.PROMOTIONS, TAB_STARRED)
             val threshold = with(LocalDensity.current) { 96.dp.toPx() }
             val tabSwipe = if (prefs.changeTabsOnSwipe && !selecting) Modifier.pointerInput(category) {
                 var total = 0f

@@ -13,6 +13,7 @@
     <string name="title_about">About</string>
 
     <string name="tab_personal">People</string>
+    <string name="tab_finance">Finance</string>
     <string name="tab_transactions">Updates</string>
     <string name="tab_promotions">Offers</string>
     <string name="tab_starred">Starred</string>
@@ -20,7 +21,8 @@
     <string name="tab_reminders_history">History</string>
 
     <string name="empty_personal">Nothing from people yet. Messages from contacts and numbers land here.</string>
-    <string name="empty_transactions">No updates yet. Bank alerts, OTPs, bills and bookings will collect here.</string>
+    <string name="empty_finance">No money messages yet. Bank and card alerts, UPI, EMIs, investments and bills will collect here.</string>
+    <string name="empty_transactions">No updates yet. Codes, orders, deliveries and bookings will collect here.</string>
     <string name="empty_promotions">No offers yet. Promotional messages are kept here, out of your way.</string>
     <string name="empty_starred">Star a message to keep it handy. Long-press any message and tap the star.</string>
     <string name="empty_unread">All caught up. Nothing unread in this tab.</string>
@@ -307,6 +309,8 @@
     <string name="why_header_g">The sender ID ends in -G, which TRAI uses for government senders, so it goes to Updates.</string>
     <string name="why_keyword_promo">The message says “%1$s”, which usually means an offer, so it went to Offers.</string>
     <string name="why_keyword_transaction">It has some offer wording, but it also mentions “%1$s” with an amount or a code, which looks like a real transaction, so it stayed in Updates.</string>
+    <string name="why_finance_sender">%1$s is a bank, card, payments, investment or insurance sender, so its messages go to Finance.</string>
+    <string name="why_finance_words">It mentions “%1$s” with an amount, which is money moving in or out of an account, so it went to Finance.</string>
     <string name="why_keyword_unknown">The words in the message put it in %1$s.</string>
     <string name="why_user">You moved this chat here on %1$s. New messages from this sender follow your choice.</string>
     <string name="why_user_undated">You moved this chat here. New messages from this sender follow your choice.</string>

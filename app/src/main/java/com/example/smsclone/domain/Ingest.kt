@@ -128,6 +128,7 @@ class Ingest(
     /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */
     suspend fun fullSync() {
         seedBuiltinRules()
+        backfillFinance()
         val known = db.messages().allIds().toHashSet()
         val rules = db.rules().all()
         val all = store.all()
@@ -151,6 +152,26 @@ class Ingest(
         db.threads().markFamilyRead(family, System.currentTimeMillis())
     }
 
+    /**
+     * Once, after the Finance tab arrived: chats sorted into Updates before it existed move if their sender is a money
+     * sender or their latest incoming message is about money. The user's own moves are left alone.
+     */
+    private suspend fun backfillFinance() {
+        val prefs = context.getSharedPreferences(MIGRATIONS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(FINANCE_BACKFILL, false)) return
+        val now = System.currentTimeMillis()
+        for (t in db.threads().all()) {
+            if (t.category != Category.TRANSACTIONS || t.categorySource == CategorySource.USER) continue
+            val reason = if (Classifier.isFinanceSender(t.senderFamily)) {
+                Classifier.SENDER_REASON + t.senderFamily
+            } else {
+                store.forThreads(listOf(t.threadId)).lastOrNull { it.incoming }?.let { Classifier.financeWord(it.body) }
+            } ?: continue
+            db.threads().setCategory(listOf(t.senderFamily), Category.FINANCE, CategorySource.KEYWORD, reason, now)
+        }
+        prefs.edit().putBoolean(FINANCE_BACKFILL, true).apply()
+    }
+
     private suspend fun seedBuiltinRules() {
         if (db.rules().count() > 0) return
         val now = System.currentTimeMillis()
@@ -167,6 +188,9 @@ class Ingest(
     }
 
     companion object {
+        private const val MIGRATIONS = "migrations"
+        private const val FINANCE_BACKFILL = "finance_backfill_done"
+
         fun isIncomingType(type: Int) = type == Sms.MESSAGE_TYPE_INBOX
     }
 }

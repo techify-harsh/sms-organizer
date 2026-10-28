@@ -78,6 +78,7 @@ fun MoveToSheet(
 @Composable
 fun categoryLabel(category: String): String = when (category) {
     Category.PERSONAL -> stringResource(R.string.tab_personal)
+    Category.FINANCE -> stringResource(R.string.tab_finance)
     Category.TRANSACTIONS -> stringResource(R.string.tab_transactions)
     else -> stringResource(R.string.tab_promotions)
 }

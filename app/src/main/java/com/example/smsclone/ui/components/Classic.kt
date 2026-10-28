@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
@@ -106,6 +107,7 @@ fun ClassicCategoryBar(items: List<ChipItem>, selected: String, onSelect: (Strin
 
 private fun categoryIcon(key: String): ImageVector = when (key) {
     Category.PERSONAL -> Icons.Default.Person
+    Category.FINANCE -> Icons.Default.AccountBalance
     Category.TRANSACTIONS -> Icons.AutoMirrored.Filled.ReceiptLong
     Category.PROMOTIONS -> Icons.Default.LocalOffer
     else -> Icons.Default.Star
