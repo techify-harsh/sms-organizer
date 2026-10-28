@@ -78,7 +78,7 @@ fun FinanceAccountScreen(key: String, vm: FinanceViewModel, onBack: () -> Unit, 
         }
         LazyColumn(Modifier.fillMaxSize().testTag("finance-rows")) {
             item { BalanceHeader(account, show, hidden, now) }
-            account.statement?.takeIf { account.kind == AccountKind.CARD }?.let { st -> item { DueBanner(account, st, show, hidden, now) } }
+            account.currentStatement(now)?.takeIf { account.kind == AccountKind.CARD }?.let { st -> item { DueBanner(account, st, show, hidden, now) } }
             item {
                 CategoryChipRow(
                     listOf(

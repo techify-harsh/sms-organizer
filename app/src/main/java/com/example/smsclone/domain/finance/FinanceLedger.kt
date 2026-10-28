@@ -37,6 +37,9 @@ object FinanceLedger {
         /** The date the row's "as of" names: the balance's own date, else the latest activity. */
         val asOf: Long get() = balance?.eventDate ?: lastActivity
         val statementPaid: Boolean get() = statement?.totalDuePaise?.let { it > 0 && paidSinceStatementPaise >= it } ?: false
+
+        /** A statement whose due date is long gone says nothing about today: the row and banner skip it. */
+        fun currentStatement(now: Long): FinanceEvent? = statement?.takeIf { (it.dueDate ?: it.smsDate) >= now - 7 * 24 * 60 * 60 * 1000L }
     }
 
     data class Book(val accounts: List<Account>, val cards: List<Account>, val wallets: List<Account>, val other: List<Account>) {
@@ -52,8 +55,9 @@ object FinanceLedger {
 
     fun build(events: List<FinanceEvent>, issuerName: (String) -> String): Book {
         val keyed = resolveAccounts(events)
+        val hidden = hiddenRows(events, keyed)
         val groups = events.groupBy { keyed[it.smsId]!! }
-        val built = groups.map { (key, list) -> account(key, list, issuerName) }
+        val built = groups.map { (key, list) -> account(key, list, hidden, issuerName) }
         fun of(kind: String) = built.filter { it.kind == kind }.sortedByDescending { it.asOf }
         return Book(of(AccountKind.ACCOUNT), of(AccountKind.CARD), of(AccountKind.WALLET), of(OTHER))
     }
@@ -89,7 +93,37 @@ object FinanceLedger {
 
     fun otherKey(issuer: String) = "$issuer|$OTHER|"
 
-    private fun account(key: String, list: List<FinanceEvent>, issuerName: (String) -> String): Account {
+    private const val DAY = 24 * 60 * 60 * 1000L
+
+    /**
+     * Rows that repeat money already counted (the original showed them twice):
+     *  - a "processed" notice (standing instruction, autopay, the payee-style confirmation) when a spend of the same
+     *    amount, same direction, same bank and account (or none named) lies within three days of it;
+     *  - an exact duplicate: same account, kind, direction, amount and merchant, the same day, within two hours.
+     * Hidden rows still count for the balance; they only leave the list.
+     */
+    fun hiddenRows(events: List<FinanceEvent>, keyed: Map<Long, String>): Set<Long> {
+        val hidden = HashSet<Long>()
+        val moves = events.filter { it.amountPaise != null && it.kind != FinanceKind.STATEMENT && it.kind != FinanceKind.BALANCE }
+        val primary = moves.filter { !it.confirmation && it.kind != FinanceKind.UNPARSED }.groupBy { it.issuer to it.amountPaise }
+        for (c in moves.filter { it.confirmation }) {
+            val ck = keyed[c.smsId]!!
+            val match = primary[c.issuer to c.amountPaise].orEmpty().any { p ->
+                p.direction == c.direction && kotlin.math.abs(p.eventDate - c.eventDate) <= 3 * DAY &&
+                    (keyed[p.smsId] == ck || ck.contains("|$OTHER|") || c.accountKind == null)
+            }
+            if (match) hidden += c.smsId
+        }
+        moves.filter { it.smsId !in hidden }
+            .groupBy { listOf(keyed[it.smsId], it.kind, it.direction, it.amountPaise, it.merchant?.lowercase(), FinanceDates.dayOf(it.eventDate)) }
+            .values.forEach { same ->
+                val sorted = same.sortedBy { it.smsDate }
+                for (i in 1 until sorted.size) if (sorted[i].smsDate - sorted[i - 1].smsDate <= 2 * 60 * 60 * 1000L) hidden += sorted[i].smsId
+            }
+        return hidden
+    }
+
+    private fun account(key: String, list: List<FinanceEvent>, hidden: Set<Long>, issuerName: (String) -> String): Account {
         val parts = key.split('|')
         val issuer = parts[0]
         val kind = parts.getOrElse(1) { OTHER }
@@ -111,7 +145,7 @@ object FinanceLedger {
             statement = statement,
             paidSinceStatementPaise = paid,
             lastActivity = sorted.firstOrNull()?.eventDate ?: 0L,
-            rows = sorted.filter { it.kind != FinanceKind.STATEMENT && it.kind != FinanceKind.BALANCE },
+            rows = sorted.filter { it.kind != FinanceKind.STATEMENT && it.kind != FinanceKind.BALANCE && it.smsId !in hidden },
         )
     }
 

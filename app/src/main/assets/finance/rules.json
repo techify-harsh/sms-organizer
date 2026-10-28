@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "about": "Bank SMS rules for the Finance tab. One rule per wording; first match wins, in file order per sender. Add a rule with at least one masked example (digits to 9, names generic), run FinanceRulesTest, then bump version so the app re-parses old SMS. Named groups: amount last4 merchant date bal os total min due dir. Macros: {AMT} {CUR} {NUM} {X} {DATE}.",
   "issuers": [
     {"id": "HDFC", "name": "HDFC", "senders": ["HDFCBK", "HDFCBN", "HDFCCC", "PAYZAP"]},
@@ -436,22 +436,6 @@
       ]
     },
     {
-      "id": "icici.acct.credit-initiated", "issuer": "ICICI", "kind": "txn", "direction": "credit", "account": "account",
-      "pattern": "Credit of {AMT} (?:\\(Rupees[^)]*\\) )?has been initiated in your Acc {X}(?<last4>\\d{2,6})(?:.*? on behalf of (?<merchant>.+?)(?:\\.|$))?",
-      "examples": [
-        {"sms": "Credit of Rs 99,999.00 (Rupees Some Amount only) has been initiated in your Acc XXXXXXXXXXX9999 with Payment Reference No. 999999 on behalf of SOME COMPANY.",
-         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999", "merchant": "SOME COMPANY"}}
-      ]
-    },
-    {
-      "id": "icici.acct.payment-initiated", "issuer": "ICICI", "kind": "txn", "direction": "credit", "account": "account",
-      "pattern": "initiated a payment of {AMT} (?:\\(Rupees[^)]*\\) )?in your Account {X}(?<last4>\\d{2,6})",
-      "examples": [
-        {"sms": "Dear Sir / Madam,We have initiated a payment of Rs 99999.00 (Rupees Some Amount only) in your Account XXXXXXXXXXX9999 through Payment Reference Number 999999",
-         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999"}}
-      ]
-    },
-    {
       "id": "sbi.card.spent", "issuer": "SBI", "kind": "txn", "direction": "debit", "account": "card",
       "pattern": "{AMT} spent on your SBI Credit Card ending {X}(?<last4>\\d{4}) at (?<merchant>.+?) on (?<date>{DATE})",
       "examples": [
@@ -757,6 +741,7 @@
     {"id": "offer", "pattern": "\\b(?:offers?|cashback|pre-?approved|eligible|apply now|loan facility|instant loan|personal loan|smart ?emi|EMIs?\\b.{0,40}(?:option|facility|convert|conversion)|convert .{0,60}EMI|converted? (?:it )?into EMIs?|Instant EMI|e-?vouchers?|get flat|congratulations|celebrate|festive|credit limit can be increased|fee waiver|annual spends|spends criteria|initial funding|txn limit|disburs\\w*|access to funds|applying|application|encash|loans?|lounge|demat|avail Rs|best deal|time is ticking|act fast|T&C|TnC|SMS alerts?)\\b", "examples": ["Convert your spend of Rs. 9999 on IDFC FIRST Bank Credit Card into convenient EMIs. Log into the app now"]},
     {"id": "declined", "pattern": "declined|\\bfailed\\b|unsuccessful|could not be processed|not processed", "examples": ["Your transaction on HDFC Bank card for 99.00 at SOME SHOP is declined due to wrong input of ExpiryDate or CVV. Please try again."]},
     {"id": "deposit", "pattern": "\\bFD\\b|fixed deposit|recurring deposit", "examples": ["Dear Customer, your FD Number ********9999 for INR 99,999.00 has been opened successfully on 12-10-2026."]},
+    {"id": "payer-notice", "pattern": "has been initiated in your Acc|initiated a payment of", "examples": ["Credit of Rs 99,999.00 (Rupees Some Amount only) has been initiated in your Acc XXXXXXXXXXX9999 with Payment Reference No. 999999 on behalf of SOME COMPANY."]},
     {"id": "beneficiary-confirmation", "pattern": "credited to (?:the )?beneficiary|NEFT money transfer Txn No|RTGS Money Deposited", "examples": ["ICICI BANK NEFT Transaction with reference number ICIC99999999 for Rs. 99999.00 has been credited to the beneficiary account on 12-10-2026 at 10:15:30"]},
     {"id": "ipo", "pattern": "\\bIPO\\b|\\bbid\\b", "examples": ["IPO bid of Rs.99999 is successful for Some Company Limited. Details: https://example.in/x :PPBL"]},
     {"id": "card-settings", "pattern": "limits? (?:has been |have been )?(?:set|modified|re-?set|updated|changed)|usage (?:limits?|settings)|re-?set the limit|transaction limit", "examples": ["Dear SBI Cardholder, your request to re-set the limit for Domestic online Trxns. on your SBI Credit Card ending 9999 has been accepted and is set at Rs. 99999"]},

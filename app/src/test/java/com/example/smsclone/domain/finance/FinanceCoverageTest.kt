@@ -26,12 +26,14 @@ class FinanceCoverageTest {
         val counts = sortedMapOf<String, IntArray>()
         val samples = sortedMapOf<String, MutableList<String>>()
         val byRule = sortedMapOf<String, MutableList<String>>()
+        val events = mutableListOf<com.example.smsclone.data.db.FinanceEvent>()
         File(path!!).forEachLine { line ->
             if (line.isBlank()) return@forEachLine
             val o = JSONObject(line)
             val family = SenderNormalizer.normalize(o.getString("address")).family
             val out = parser.parse(o.optLong("id"), family, o.getString("body"), o.getLong("date"))
             if (!parser.isMoneySender(family)) return@forEachLine
+            out.event?.let { events += it }
             val c = counts.getOrPut(family) { IntArray(5) }
             c[out.layer.ordinal]++
             if (out.layer == FinanceParser.Layer.RULE) {
@@ -53,6 +55,18 @@ class FinanceCoverageTest {
             c.forEachIndexed { i, n -> total[i] += n }
         }
         println("%-8s %6d %6d %6d %6d %6d %6d".format("ALL", total.sum(), total[0], total[2], total[3], total[1], total[4]))
+        // What the Finance tab would show for this inbox (last digits masked).
+        val keyed = FinanceLedger.resolveAccounts(events)
+        val hidden = FinanceLedger.hiddenRows(events, keyed)
+        val book = FinanceLedger.build(events) { parser.rules.issuer(it)?.name ?: it }
+        println("ledger: ${book.accounts.size} accounts, ${book.cards.size} cards, ${book.wallets.size} wallets, ${book.other.size} banks with unmatched SMS; " +
+            "${hidden.size} rows hidden as repeats (${events.count { it.confirmation && it.smsId in hidden }} confirmations, " +
+            "${events.count { !it.confirmation && it.smsId in hidden }} duplicates)")
+        for (a in book.all) {
+            val title = a.title.replace(Regex("\\d"), "•")
+            println("  %-10s %-22s rows %4d  balance %-9s as of %s%s".format(a.kind, title, a.rows.size, a.balance?.balanceKind ?: "-",
+                FinanceRulesTest.day(a.asOf), if (a.statement != null) "  statement due ${a.statement.dueDate?.let(FinanceRulesTest::day)}" else ""))
+        }
         System.getenv("FINANCE_COVERAGE_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
             File(out).printWriter().use { w -> samples.forEach { (f, list) -> list.sorted().forEach { w.println("$f\t$it") } } }
             File("$out.rules").printWriter().use { w ->

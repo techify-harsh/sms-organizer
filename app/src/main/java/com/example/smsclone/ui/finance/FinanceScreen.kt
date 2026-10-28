@@ -228,7 +228,7 @@ private fun AccountRow(a: FinanceLedger.Account, show: Boolean, hidden: String, 
         a.kind == AccountKind.CARD && a.outstanding != null -> stringResource(R.string.finance_outstanding_as_of, FinanceText.date(a.outstanding.eventDate, now))
         else -> stringResource(R.string.finance_no_balance) + " · " + stringResource(R.string.finance_last_seen, asOf)
     }
-    val st = a.statement
+    val st = a.currentStatement(now)
     val dueLine = if (a.kind == AccountKind.CARD && st?.dueDate != null) {
         if (a.statementPaid) stringResource(R.string.finance_due_paid, FinanceText.date(st.dueDate, now))
         else stringResource(R.string.finance_due_on, FinanceText.date(st.dueDate, now), FinanceText.money(st.totalDuePaise, show, hidden))
