@@ -1,5 +1,6 @@
 package com.example.smsclone.e2e
 
+import androidx.compose.ui.test.performScrollTo
 import android.provider.Telephony.Sms
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -143,6 +144,7 @@ class Harness(val rule: AppRule) {
     fun openThread(name: String) { waitForDescription("$name,"); row(name).performClick() }
     fun selectTab(label: String) {
         waitFor(10_000, "tab $label") { rule.onAllNodes(hasText(label) and role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
+        runCatching { tab(label).performScrollTo() } // the chip row scrolls (its last chips start off screen); Classic's bottom bar does not
         tab(label).performClick()
     }
     fun openMenu() = button("More").performClick()

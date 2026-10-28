@@ -33,7 +33,7 @@ class F03F04ClassifyTest {
         assertEquals("sender:TSTBNK", r.thread.categoryReason)
         assertEquals("TSTBNK", r.thread.displayName)
         assertNull("a debit alert is not a reminder", r.reminder)
-        h.selectTab("Finance")
+        h.selectTab("Transactions")
         h.waitForDescription("TSTBNK,")
         assertEquals(1, h.rows("TSTBNK").fetchSemanticsNodes().size)
     }
@@ -44,7 +44,7 @@ class F03F04ClassifyTest {
         h.receive("AD-TSTBNK-S", "Rs.200 credited to a/c **1234.")
         val threads = h.threads("TSTBNK")
         assertEquals(setOf("TSTBNK"), threads.map { it.senderFamily }.toSet())
-        h.selectTab("Finance")
+        h.selectTab("Transactions")
         h.waitForDescription("TSTBNK,")
         assertEquals(1, h.rows("TSTBNK").fetchSemanticsNodes().size)
     }
@@ -84,9 +84,19 @@ class F03F04ClassifyTest {
             Graph.db.threads().setCategory(listOf(bank.thread.senderFamily), Category.TRANSACTIONS, CategorySource.HEADER, "S", now)
             Graph.db.threads().setCategory(listOf(moved.thread.senderFamily), Category.TRANSACTIONS, CategorySource.USER, now.toString(), now)
         }
-        rule.activity.getSharedPreferences("migrations", android.content.Context.MODE_PRIVATE).edit().remove("finance_backfill_done").commit()
+        rule.activity.getSharedPreferences("migrations", android.content.Context.MODE_PRIVATE).edit().remove("finance_backfill_v2_done").commit()
         runBlocking { Graph.ingest.fullSync() }
         assertEquals(Category.FINANCE, h.thread(bank.thread.senderFamily)!!.category)
         assertEquals("the user's move stays", Category.TRANSACTIONS, h.thread(moved.thread.senderFamily)!!.category)
+    }
+
+    /** A shop that mostly sends order updates stays in Updates when one message mentions a refund; an exchange is Finance. */
+    @Test
+    fun f03_h3_shopsStayInUpdatesExchangesGoToFinance() {
+        h.receive("VM-TSTSHP-S", "Your order 1101 is confirmed.")
+        h.receive("VM-TSTSHP-S", "Your order 1101 is out for delivery.")
+        val refund = h.receive("VM-TSTSHP-S", "Refund of Rs 249 credited to your card for order 1101.")
+        assertEquals(Category.TRANSACTIONS, refund.thread.category)
+        assertEquals(Category.FINANCE, h.receive("VM-NSETST-S", "Trade confirmed: bought 10 shares of INFY.").thread.category)
     }
 }

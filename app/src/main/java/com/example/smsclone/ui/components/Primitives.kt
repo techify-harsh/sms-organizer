@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.components
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -116,6 +117,7 @@ fun HeaderIcon(icon: ImageVector, description: String, tint: androidx.compose.ui
 
 data class ChipItem(val key: String, val label: String, val unread: Boolean = false)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CategoryChipRow(items: List<ChipItem>, selected: String, onSelect: (String) -> Unit) {
     val c = AppTheme.colors
@@ -128,12 +130,16 @@ fun CategoryChipRow(items: List<ChipItem>, selected: String, onSelect: (String) 
     ) {
         items.forEach { item ->
             val isSelected = item.key == selected
+            // Five chips overflow a phone's width ("Transactions" is long): keep the chosen one on screen, tap or swipe.
+            val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            androidx.compose.runtime.LaunchedEffect(isSelected) { if (isSelected) bring.bringIntoView() }
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (isSelected) c.accent else c.bg,
                 border = if (isSelected) null else BorderStroke(1.dp, c.border),
                 modifier = Modifier
                     .height(Size.chip)
+                    .bringIntoViewRequester(bring)
                     .semantics { this.role = Role.Tab; this.selected = isSelected }
                     .clickable { onSelect(item.key) },
             ) {

@@ -36,7 +36,7 @@ class F08SwipeTest {
         h.receive(number, "swipe the list")
         h.waitForDescription("$name,")
         h.row(name).performTouchInput { swipeLeft() }
-        h.waitFor(5_000, "Finance selected") { runCatching { h.tab("Finance").assertIsSelected() }.isSuccess }
+        h.waitFor(5_000, "Transactions selected") { runCatching { h.tab("Transactions").assertIsSelected() }.isSuccess }
         h.rows(name).fetchSemanticsNodes().isEmpty()
         h.selectTab("People")
     }

@@ -113,4 +113,23 @@ class ClassifierTest {
         assertEquals("no amount, no Finance", Category.TRANSACTIONS, decide("VM-IRCTCI", "Your account password was changed").category)
         assertEquals("'emi' inside a word", Category.TRANSACTIONS, decide("VM-CLINIC", "Reminder: appointment fee Rs 300 tomorrow").category)
     }
+
+    @Test
+    fun marketsFundsAndInsurersGoToFinanceBySender() {
+        listOf("NSESMS", "NSEIPO", "BSELTD", "CDSLEV", "NSDLDP", "CAMSGG", "KFINTH", "PPFAMF", "QNTAMC", "MAXLIF", "HQLIFE")
+            .forEach { assertEquals(it, Category.FINANCE, decide("VM-$it-S", "Trade confirmed for 10 shares").category) }
+        assertEquals("a courier is not money", Category.TRANSACTIONS, decide("VM-BLUDRT-S", "Shipment out for delivery").category)
+    }
+
+    @Test
+    fun aShopThatMostlySendsOrdersStaysInUpdates() {
+        val refund = "Refund of Rs 249 debited back to your card for order 5521"
+        val shop = Classifier.classify(SenderNormalizer.normalize("VM-SWIGGY-S"), "VM-SWIGGY-S", refund, emptyList()) { false }
+        assertEquals(Category.TRANSACTIONS, shop.category)
+        val payApp = Classifier.classify(SenderNormalizer.normalize("VM-PAYZAP-S"), "VM-PAYZAP-S", refund, emptyList()) { true }
+        assertEquals(Category.FINANCE, payApp.category)
+        var asked = false
+        Classifier.classify(SenderNormalizer.normalize("VM-HDFCBK-S"), "VM-HDFCBK-S", refund, emptyList()) { asked = true; false }
+        assertEquals("a bank is never asked", false, asked)
+    }
 }

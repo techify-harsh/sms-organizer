@@ -63,7 +63,7 @@ class Ingest(
             // S28: a group the user wrote to is people, whatever the words say.
             Classifier.Decision(Category.PERSONAL, CategorySource.DEFAULT, null)
         } else {
-            Classifier.classify(sender, sms.address, sms.body, rules)
+            Classifier.classify(sender, sms.address, sms.body, rules) { mostlyMoney(sms.threadId) }
         }
 
         val otp = if (sms.incoming) Otp.find(sms.body) else null
@@ -152,22 +152,31 @@ class Ingest(
         db.threads().markFamilyRead(family, System.currentTimeMillis())
     }
 
+    /** At least half of the chat's incoming messages carry money wording with an amount. */
+    private fun mostlyMoney(threadId: Long): Boolean {
+        val incoming = store.forThreads(listOf(threadId)).filter { it.incoming }
+        if (incoming.isEmpty()) return true
+        return incoming.count { Classifier.financeWord(it.body) != null } * 2 >= incoming.size
+    }
+
     /**
-     * Once, after the Finance tab arrived: chats sorted into Updates before it existed move if their sender is a money
-     * sender or their latest incoming message is about money. The user's own moves are left alone.
+     * Once per version of the Finance rule: chats the app sorted itself are decided again from their latest incoming
+     * message, between Finance and Updates only. The user's own moves are left alone. v2 added markets, funds and
+     * insurers by sender and the mostly-money check for shops.
      */
     private suspend fun backfillFinance() {
         val prefs = context.getSharedPreferences(MIGRATIONS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(FINANCE_BACKFILL, false)) return
         val now = System.currentTimeMillis()
+        val rules = db.rules().all()
         for (t in db.threads().all()) {
-            if (t.category != Category.TRANSACTIONS || t.categorySource == CategorySource.USER) continue
-            val reason = if (Classifier.isFinanceSender(t.senderFamily)) {
-                Classifier.SENDER_REASON + t.senderFamily
-            } else {
-                store.forThreads(listOf(t.threadId)).lastOrNull { it.incoming }?.let { Classifier.financeWord(it.body) }
-            } ?: continue
-            db.threads().setCategory(listOf(t.senderFamily), Category.FINANCE, CategorySource.KEYWORD, reason, now)
+            if (t.category != Category.TRANSACTIONS && t.category != Category.FINANCE) continue
+            if (t.categorySource == CategorySource.USER) continue
+            val latest = store.forThreads(listOf(t.threadId)).lastOrNull { it.incoming } ?: continue
+            val d = Classifier.classify(SenderNormalizer.normalize(latest.address), latest.address, latest.body, rules) { mostlyMoney(t.threadId) }
+            if (d.category != t.category && (d.category == Category.FINANCE || d.category == Category.TRANSACTIONS)) {
+                db.threads().setCategory(listOf(t.senderFamily), d.category, d.source, d.reason, now)
+            }
         }
         prefs.edit().putBoolean(FINANCE_BACKFILL, true).apply()
     }
@@ -189,7 +198,7 @@ class Ingest(
 
     companion object {
         private const val MIGRATIONS = "migrations"
-        private const val FINANCE_BACKFILL = "finance_backfill_done"
+        private const val FINANCE_BACKFILL = "finance_backfill_v2_done"
 
         fun isIncomingType(type: Int) = type == Sms.MESSAGE_TYPE_INBOX
     }

@@ -56,13 +56,28 @@ object Classifier {
         RegexOption.IGNORE_CASE,
     )
 
+    /** Exchanges, depositories and fund registrars by prefix; funds, AMCs and life insurers by ending (seen on Harsh's phone). */
+    private val financePrefixes = listOf("NSE", "BSE", "CDSL", "NSDL", "CAMS", "KFIN")
+    private val financeEndings = listOf("BK", "BNK", "MF", "AMC", "LIF")
+
     fun isFinanceSender(family: String): Boolean =
-        family in financeSenders || family.endsWith("BK") || family.endsWith("BNK") || family.contains("BANK")
+        family in financeSenders || financePrefixes.any { family.startsWith(it) } || financeEndings.any { family.endsWith(it) } ||
+            family.contains("BANK") || family.contains("LIFE")
 
     /** The money word that put a message in Finance, or null: it needs an amount too, so "your account is ready" is not money. */
     fun financeWord(body: String): String? = if (amount.containsMatchIn(body)) financeWords.find(body)?.value else null
 
-    fun classify(sender: SenderNormalizer.Sender, address: String, body: String, rules: List<SenderRule>): Decision {
+    /**
+     * [mostlyMoney] answers "are most of this sender's messages about money?". It is asked only when a sender that is not a
+     * known money sender uses money wording, so a shop's refund or a food app's "debited" does not pull the chat into Finance.
+     */
+    fun classify(
+        sender: SenderNormalizer.Sender,
+        address: String,
+        body: String,
+        rules: List<SenderRule>,
+        mostlyMoney: () -> Boolean = { true },
+    ): Decision {
         val lower = body.lowercase()
         val addr = address.uppercase()
 
@@ -78,7 +93,7 @@ object Classifier {
         // Money wording counts unless the message is an offer that only mentions money in passing.
         financeWord(body)?.let { word ->
             val offerWording = promoKeywords.any { lower.contains(it) }
-            if (sender.headerSuffix != null || !offerWording || moneyMoved.containsMatchIn(body)) {
+            if ((sender.headerSuffix != null || !offerWording || moneyMoved.containsMatchIn(body)) && mostlyMoney()) {
                 return Decision(Category.FINANCE, CategorySource.KEYWORD, word)
             }
         }
