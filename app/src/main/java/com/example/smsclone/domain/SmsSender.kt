@@ -16,14 +16,15 @@ class SmsSender(
     private val store: SmsStore,
     private val ingest: Ingest,
 ) {
-    suspend fun send(address: String, body: String): Long? {
+    /** [subId] picks the SIM (fix #6); null sends from the phone's default SMS SIM. */
+    suspend fun send(address: String, body: String, subId: Int? = null): Long? {
         // A group thread's address is its members joined by ","; replies from the conversation and send-later land here too.
-        if (',' in address) return sendGroup(address.split(','), body)
+        if (',' in address) return sendGroup(address.split(','), body, subId)
         val text = body.trim()
         if (text.isEmpty() || address.isBlank()) return null
         val sentAt = System.currentTimeMillis()
-        val id = store.insertOutgoing(address, text, sentAt) ?: return null
-        radio(id, listOf(address), text, sentAt)
+        val id = store.insertOutgoing(address, text, sentAt, subId = subId) ?: return null
+        radio(id, listOf(address), text, sentAt, subId)
         ingest.ingest(id)
         return id
     }
@@ -32,24 +33,26 @@ class SmsSender(
      * S28 Chat mode: one provider row in the group's own thread (Telephony.Threads for the member set), and one SMS
      * per member over the radio, since plain SMS has no group delivery. Replies come back in each member's own thread.
      */
-    suspend fun sendGroup(members: List<String>, body: String): Long? {
+    suspend fun sendGroup(members: List<String>, body: String, subId: Int? = null): Long? {
         val to = members.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (to.size < 2) return to.firstOrNull()?.let { send(it, body) }
+        if (to.size < 2) return to.firstOrNull()?.let { send(it, body, subId) }
         val text = body.trim()
         if (text.isEmpty()) return null
         val threadId = Telephony.Threads.getOrCreateThreadId(context, to.toSet())
         val sentAt = System.currentTimeMillis()
-        val id = store.insertOutgoing(to.sorted().joinToString(","), text, sentAt, threadId) ?: return null
-        radio(id, to, text, sentAt)
+        val id = store.insertOutgoing(to.sorted().joinToString(","), text, sentAt, threadId, subId) ?: return null
+        radio(id, to, text, sentAt, subId)
         ingest.ingest(id)
         return id
     }
 
-    private fun radio(id: Long, to: List<String>, text: String, sentAt: Long) {
-        val manager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(SmsManager::class.java)
-        } else {
-            @Suppress("DEPRECATION") SmsManager.getDefault()
+    private fun radio(id: Long, to: List<String>, text: String, sentAt: Long, subId: Int? = null) {
+        val manager = when {
+            subId != null && subId >= 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                context.getSystemService(SmsManager::class.java).createForSubscriptionId(subId)
+            subId != null && subId >= 0 -> @Suppress("DEPRECATION") SmsManager.getSmsManagerForSubscriptionId(subId)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> context.getSystemService(SmsManager::class.java)
+            else -> @Suppress("DEPRECATION") SmsManager.getDefault()
         }
         val parts = manager.divideMessage(text)
         to.forEachIndexed { member, address ->

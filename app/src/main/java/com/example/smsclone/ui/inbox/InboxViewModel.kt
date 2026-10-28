@@ -55,8 +55,15 @@ class InboxViewModel : ViewModel() {
     }
     val selected = MutableStateFlow<Set<String>>(emptySet())
 
+    /** Fix #6: -1 shows every SIM; otherwise only threads with a message on that subscription. */
+    val simFilter = MutableStateFlow(-1)
+    private val simThreads = simFilter.flatMapLatest { sub ->
+        if (sub < 0) kotlinx.coroutines.flow.flowOf(null) else db.messages().observeThreadIdsForSim(sub).map { it.toSet() }
+    }
+
     private val allRows: StateFlow<List<ThreadRowUi>> = category
         .flatMapLatest { cat -> if (cat == TAB_STARRED) kotlinx.coroutines.flow.flowOf(emptyList()) else db.threads().observeByCategory(cat) }
+        .combine(simThreads) { threads, ids -> if (ids == null) threads else threads.filter { it.threadId in ids } }
         .map { groupByFamily(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

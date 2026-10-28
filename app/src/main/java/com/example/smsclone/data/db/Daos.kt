@@ -110,6 +110,10 @@ interface MessageDao {
     @Query("select * from messages_meta where threadId in (:threadIds)")
     suspend fun forThreads(threadIds: List<Long>): List<MessageMeta>
 
+    /** Fix #6: threads with at least one message on that SIM. */
+    @Query("select distinct threadId from messages_meta where subId = :subId")
+    fun observeThreadIdsForSim(subId: Int): Flow<List<Long>>
+
     @Query("select * from messages_meta where smsId = :smsId")
     suspend fun get(smsId: Long): MessageMeta?
 

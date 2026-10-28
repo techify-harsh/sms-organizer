@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
                 add(Manifest.permission.READ_SMS); add(Manifest.permission.RECEIVE_SMS); add(Manifest.permission.SEND_SMS)
                 add(Manifest.permission.READ_CONTACTS)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+                // Fix #6: only dual-SIM phones are asked; Android words this permission as "phone calls".
+                if (com.example.smsclone.domain.Sims.dualSlots(this@MainActivity)) add(Manifest.permission.READ_PHONE_STATE)
             }.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
             if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
             Graph.scope.launch { Graph.ingest.fullSync() }

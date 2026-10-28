@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.conversation
 
+import com.example.smsclone.domain.Sims
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +89,11 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
     var confirmBlock by remember { mutableStateOf(false) }
     var whyHere by remember { mutableStateOf(false) }
     var selectingText by remember { mutableStateOf<String?>(null) }
+    // Fix #6: SIMs, the SIM a reply goes out on (the one the chat last came in on unless the user switches), and labels.
+    val sims = remember { Sims.active(context) }
+    var chosenSim by rememberSaveable { mutableStateOf<Int?>(null) }
+    val lastIncomingSub = ui.messages.lastOrNull { !it.outgoing }?.subId ?: -1
+    val sendSim = chosenSim ?: Sims.pick(sims, lastIncomingSub, Sims.systemDefault())
     val listState = rememberLazyListState()
     val selecting = selected.isNotEmpty()
 
@@ -181,7 +187,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         onValueChange = { draft = it },
                         onSend = {
                             val at = scheduledAt
-                            if (at != null) { vm.scheduleSend(draft, at); scheduledAt = null } else vm.send(draft)
+                            if (at != null) { vm.scheduleSend(draft, at); scheduledAt = null } else vm.send(draft, subId = sendSim)
                             draft = ""
                         },
                         sendDescription = if (scheduledAt != null) stringResource(R.string.action_schedule_send) else "${stringResource(R.string.action_send)} ${ui.displayName}",
@@ -189,6 +195,9 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         scheduledAt = scheduledAt,
                         onClearSchedule = { scheduledAt = null },
                         onAttach = { attaching = true },
+                        simLabel = Sims.numberFor(sims, sendSim ?: -1)?.let { stringResource(R.string.sim_label, it) },
+                        simDescription = Sims.numberFor(sims, sendSim ?: -1)?.let { stringResource(R.string.sim_send_from, it) },
+                        onSwitchSim = { chosenSim = Sims.next(sims, sendSim) },
                     )
                 }
             }
@@ -219,7 +228,10 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                     item(key = m.smsId) {
                         MessageBubble(
                             body = m.body,
-                            stamp = "${TimeText.clock(m.date)}   ${if (m.outgoing) "" else ui.address}".trimEnd(),
+                            stamp = listOfNotNull(
+                                "${TimeText.clock(m.date)}   ${if (m.outgoing) "" else ui.address}".trimEnd(),
+                                Sims.numberFor(sims, m.subId)?.let { stringResource(R.string.sim_label, it) },
+                            ).joinToString(" · "),
                             outgoing = m.outgoing,
                             failed = m.failed,
                             pending = m.pending,

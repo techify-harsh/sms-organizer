@@ -1,5 +1,7 @@
 package com.example.smsclone.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,6 +46,9 @@ fun Composer(
     scheduledAt: Long? = null,
     onClearSchedule: (() -> Unit)? = null,
     onAttach: (() -> Unit)? = null,
+    simLabel: String? = null,
+    simDescription: String? = null,
+    onSwitchSim: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val canSend = enabled && value.isNotBlank()
@@ -73,6 +78,14 @@ fun Composer(
             IconButton(onClick = onSchedule, modifier = Modifier.size(Size.touch)) {
                 Icon(Icons.Default.Schedule, contentDescription = stringRes(R.string.action_schedule), tint = if (scheduledAt != null) c.accent else c.iconMuted)
             }
+        }
+        // Fix #6: on a dual-SIM phone, which SIM this goes out on; a tap switches.
+        if (simLabel != null && onSwitchSim != null) {
+            androidx.compose.material3.TextButton(
+                onClick = onSwitchSim,
+                modifier = Modifier.heightIn(min = Size.touch).semantics { contentDescription = simDescription ?: simLabel },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.xs),
+            ) { Text(simLabel, style = AppType.sm, color = c.accent) }
         }
         OutlinedTextField(
             value = value,

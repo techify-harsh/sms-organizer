@@ -395,4 +395,12 @@
     <string name="action_delete_forever">Delete forever</string>
     <string name="action_empty_bin">Empty bin</string>
     <string name="confirm_empty_bin">Delete all %1$d messages in the bin for good? This cannot be undone.</string>
+
+    <!-- Fix #6: dual SIM -->
+    <string name="sim_label">SIM %1$d</string>
+    <string name="sim_send_from">Sending from SIM %1$d. Tap to switch.</string>
+    <string name="menu_sim_filter">Filter by SIM</string>
+    <string name="sim_all">All SIMs</string>
+    <string name="sim_filter_on">Showing chats on SIM %1$d only.</string>
+    <string name="sim_show_all">Show all</string>
 </resources>

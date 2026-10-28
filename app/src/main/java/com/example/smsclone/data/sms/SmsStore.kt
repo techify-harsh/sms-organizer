@@ -88,7 +88,7 @@ class SmsStore(private val context: Context) {
     }
 
     /** [threadId] pins the row to a thread the provider would not pick from the address (S28 group threads). */
-    fun insertOutgoing(address: String, body: String, date: Long, threadId: Long? = null): Long? {
+    fun insertOutgoing(address: String, body: String, date: Long, threadId: Long? = null, subId: Int? = null): Long? {
         val values = ContentValues().apply {
             put(Sms.ADDRESS, address)
             if (threadId != null) put(Sms.THREAD_ID, threadId)
@@ -97,6 +97,7 @@ class SmsStore(private val context: Context) {
             put(Sms.READ, 1)
             put(Sms.SEEN, 1)
             put(Sms.TYPE, Sms.MESSAGE_TYPE_OUTBOX)
+            if (subId != null && subId >= 0) put(Sms.SUBSCRIPTION_ID, subId)
         }
         val uri = context.contentResolver.insert(Sms.CONTENT_URI, values) ?: return null
         return uri.lastPathSegment?.toLongOrNull()

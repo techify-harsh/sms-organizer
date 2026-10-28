@@ -34,6 +34,7 @@ data class MessageUi(
     val otpCode: String?,
     val starred: Boolean,
     val delivery: String? = null,
+    val subId: Int = -1,
 )
 
 data class ConversationUi(
@@ -81,9 +82,9 @@ class ConversationViewModel(val family: String) : ViewModel() {
         io { Graph.ingest.markFamilyRead(family); Graph.notifier.cancel(family) }
     }
 
-    fun send(text: String, withSignature: Boolean = true) {
+    fun send(text: String, withSignature: Boolean = true, subId: Int? = null) {
         val address = ui.value.address.ifBlank { family }
-        io { Graph.sender.send(address, signed(text, withSignature)) }
+        io { Graph.sender.send(address, signed(text, withSignature), subId) }
     }
 
     private suspend fun signed(text: String, withSignature: Boolean): String {
@@ -158,6 +159,7 @@ class ConversationViewModel(val family: String) : ViewModel() {
                 otpCode = meta?.otpCode,
                 starred = meta?.starred ?: false,
                 delivery = meta?.delivery,
+                subId = sms.subId,
             )
         }
         return ConversationUi(

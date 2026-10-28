@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.RECEIVE_MMS" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Fix #6: lists the SIMs on dual-SIM phones only (asked at runtime only when the phone has two slots). -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- S10 Wake the screen: a 5 s screen wake lock when a person or a code arrives (off by default). -->

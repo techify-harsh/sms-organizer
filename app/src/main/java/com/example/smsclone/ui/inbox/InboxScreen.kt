@@ -99,6 +99,10 @@ fun InboxScreen(
     val unread by vm.unreadByCategory.collectAsStateWithLifecycle()
     val unreadOnly by vm.unreadOnly.collectAsStateWithLifecycle()
     val missed by vm.missedAlert.collectAsStateWithLifecycle()
+    val simFilter by vm.simFilter.collectAsStateWithLifecycle()
+    val inboxContext = LocalContext.current
+    val sims = androidx.compose.runtime.remember { com.example.smsclone.domain.Sims.active(inboxContext) }
+    var pickingSim by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val selected by vm.selected.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val classic = prefs.classicLayout
@@ -199,6 +203,7 @@ fun InboxScreen(
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_archive)) }, onClick = { menuOpen = false; onOpenArchive() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_blocked)) }, onClick = { menuOpen = false; onOpenBlocked() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_bin)) }, onClick = { menuOpen = false; onOpenBin() })
+                            if (sims.size >= 2) DropdownMenuItem(text = { Text(stringResource(R.string.menu_sim_filter)) }, onClick = { menuOpen = false; pickingSim = true })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_settings)) }, onClick = { menuOpen = false; onOpenSettings() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.menu_design_preview)) }, onClick = { menuOpen = false; onOpenDesign() })
                         }
@@ -216,6 +221,9 @@ fun InboxScreen(
                     Banner(stringResource(R.string.banner_notifications_off), stringResource(R.string.action_fix), onAction = onOpenNotificationSettings)
                 } else if (missed != null) {
                     MissedAlertBanner(missed!!, onOpenPhoneGuide, onDismiss = vm::dismissMissedAlert)
+                }
+                com.example.smsclone.domain.Sims.numberFor(sims, simFilter)?.let { n ->
+                    Banner(stringResource(R.string.sim_filter_on, n), stringResource(R.string.sim_show_all), onAction = { vm.simFilter.value = -1 })
                 }
                 val unreadHere = unread[category] ?: 0
                 if (!classic) {
@@ -362,6 +370,14 @@ fun InboxScreen(
             confirmLabel = stringResource(R.string.action_block),
             onConfirm = { confirmBlock = false; vm.blockSelected() },
             onDismiss = { confirmBlock = false },
+        )
+    }
+    if (pickingSim) {
+        val all = stringResource(R.string.sim_all)
+        val options = listOf("-1" to all) + sims.map { it.subId.toString() to listOf(stringResource(R.string.sim_label, it.slot + 1), it.carrier).filter { s -> s.isNotBlank() }.joinToString(" · ") }
+        com.example.smsclone.ui.settings.ChoiceDialog(
+            stringResource(R.string.menu_sim_filter), options, simFilter.toString(),
+            onPick = { vm.simFilter.value = it.toInt(); pickingSim = false }, onDismiss = { pickingSim = false },
         )
     }
 }
