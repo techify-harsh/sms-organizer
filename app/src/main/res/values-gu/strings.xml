@@ -19,7 +19,7 @@
     <string name="empty_transactions">હજી કોઈ અપડેટ નથી. બેંક અલર્ટ, OTP, બિલ અને બુકિંગ અહીં ભેગા થશે.</string>
     <string name="empty_promotions">હજી કોઈ ઑફર નથી. જાહેરાતના સંદેશા અહીં અલગ રાખવામાં આવે છે.</string>
     <string name="empty_starred">સંદેશને હાથવગો રાખવા સ્ટાર કરો. સંદેશ દબાવી રાખો અને સ્ટાર દબાવો.</string>
-    <string name="empty_unread">બધું વંચાઈ ગયું. આ ટૅબમાં કંઈ ન વાંચેલું નથી.</string>
+    <string name="empty_unread">બધું વંચાઈ ગયું. આ ટૅબમાં વાંચવાનું કંઈ બાકી નથી.</string>
     <string name="banner_not_default">આ ઍપ તમારી SMS ઍપ નથી, એટલે નવા સંદેશા અહીં નહીં આવે.</string>
     <string name="banner_notifications_off">સૂચનાઓ બંધ છે. નવા સંદેશા અને કોડ ચૂકી જશો.</string>
     <string name="action_fix">સુધારો</string>
@@ -73,7 +73,7 @@
     <string name="action_forward">આગળ મોકલો</string>
     <string name="action_mark_read">વાંચેલું કરો</string>
     <string name="action_open">ખોલો</string>
-    <string name="action_pay">ચુકવણી</string>
+    <string name="action_pay">ચૂકવો</string>
     <string name="action_reply">જવાબ આપો</string>
     <string name="channel_personal">લોકો</string>
     <string name="channel_personal_desc">સંપર્કો અને ફોન નંબરોના સંદેશા</string>
@@ -89,6 +89,12 @@
     <string name="notif_otp_a11y">વન-ટાઇમ કોડ %1$s</string>
     <string name="notif_otp_from">%1$s તરફથી કોડ</string>
     <string name="notif_otp_title">કોડ %1$s</string>
-    <string name="reminder_arriving">%1$s એ પહોંચશે</string>
-    <string name="reminder_due_on">છેલ્લી તારીખ %1$s</string>
+    <string name="reminder_arriving">પહોંચશે: %1$s</string>
+    <string name="reminder_due_on">છેલ્લી તારીખ: %1$s</string>
+    <string name="reminder_due_today">આજે છેલ્લી તારીખ</string>
+    <string name="date_today">આજે</string>
+    <string name="date_yesterday">ગઈકાલે</string>
+    <string name="date_tomorrow">આવતીકાલે</string>
+    <string name="date_today_inline">આજે</string>
+    <string name="date_tomorrow_inline">આવતીકાલે</string>
 </resources>

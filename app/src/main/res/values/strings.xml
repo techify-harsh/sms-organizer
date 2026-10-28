@@ -115,6 +115,8 @@
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
     <string name="date_tomorrow">Tomorrow</string>
+    <string name="date_today_inline">today</string>
+    <string name="date_tomorrow_inline">tomorrow</string>
 
     <string name="menu_design_preview">Design preview</string>
     <string name="menu_mark_all_read">Mark all as read</string>

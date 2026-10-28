@@ -117,7 +117,7 @@ class Notifier(private val context: Context) {
 
     /** Orders (S30c "Arriving"), appointments, events, travel and custom reminders. */
     private fun reminderContent(builder: NotificationCompat.Builder, r: Reminder, body: String, thread: ThreadMeta, id: Int) {
-        val whenLine = r.dueAt?.let { if (r.type == ReminderType.ORDER) context.getString(R.string.reminder_arriving, TimeText.dateLabel(it)) else TimeText.dateTime(it) }
+        val whenLine = r.dueAt?.let { if (r.type == ReminderType.ORDER) context.getString(R.string.reminder_arriving, TimeText.dateLabel(context, it)) else TimeText.dateTime(it) }
         val title = if (r.type == ReminderType.CUSTOM) context.getString(R.string.notif_custom_title, r.title) else r.title
         val line2 = listOfNotNull(whenLine, r.subtitle).joinToString(" · ")
         builder.setContentTitle(title)
@@ -140,7 +140,7 @@ class Notifier(private val context: Context) {
     private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, body: String, thread: ThreadMeta, id: Int) {
         val amount = bill.amountPaise?.let { Extractors.rupees(it) }
         val title = listOfNotNull(amount, bill.title).joinToString(" · ")
-        val due = bill.dueAt?.let { context.getString(R.string.reminder_due_on, TimeText.dateLabel(it)) }
+        val due = bill.dueAt?.let { context.getString(R.string.reminder_due_on, TimeText.dateLabel(context, it)) }
         val line2 = listOfNotNull(due, bill.subtitle).joinToString(" · ")
         builder.setContentTitle(title)
             .setContentText(line2)

@@ -19,7 +19,7 @@
     <string name="empty_transactions">अजून अपडेट नाहीत. बँक अलर्ट, OTP, बिले आणि बुकिंग इथे जमा होतील.</string>
     <string name="empty_promotions">अजून ऑफर नाहीत. जाहिरातीचे संदेश इथे वेगळे ठेवले जातात.</string>
     <string name="empty_starred">संदेश जवळ ठेवण्यासाठी तारांकित करा. संदेश दाबून ठेवा आणि तारा दाबा.</string>
-    <string name="empty_unread">सगळे वाचून झाले. या टॅबमध्ये काहीही न वाचलेले नाही.</string>
+    <string name="empty_unread">सगळे वाचून झाले. या टॅबमध्ये वाचायचे काही उरले नाही.</string>
     <string name="banner_not_default">हे अ‍ॅप तुमचे SMS अ‍ॅप नाही, त्यामुळे नवीन संदेश इथे येणार नाहीत.</string>
     <string name="banner_notifications_off">सूचना बंद आहेत. नवीन संदेश आणि कोड चुकतील.</string>
     <string name="action_fix">दुरुस्त करा</string>
@@ -42,7 +42,7 @@
     <string name="settings_quick_replies_edit">झटपट उत्तरे बदला</string>
     <string name="settings_archive">संग्रहित चॅट</string>
     <string name="settings_blocked">ब्लॉक केलेले पाठवणारे</string>
-    <string name="settings_section_look">दिसणे</string>
+    <string name="settings_section_look">स्वरूप</string>
     <string name="settings_use_system_theme">सिस्टमच्या लाइट किंवा डार्क मोडनुसार</string>
     <string name="settings_use_system_theme_sub">स्वतःची थीम निवडण्यासाठी बंद करा</string>
     <string name="settings_theme">थीम</string>
@@ -89,6 +89,12 @@
     <string name="notif_otp_a11y">वन-टाइम कोड %1$s</string>
     <string name="notif_otp_from">%1$s कडून कोड</string>
     <string name="notif_otp_title">कोड %1$s</string>
-    <string name="reminder_arriving">%1$s ला पोहोचेल</string>
-    <string name="reminder_due_on">देय %1$s</string>
+    <string name="reminder_arriving">पोहोचेल: %1$s</string>
+    <string name="reminder_due_on">देय: %1$s</string>
+    <string name="reminder_due_today">आज देय</string>
+    <string name="date_today">आज</string>
+    <string name="date_yesterday">काल</string>
+    <string name="date_tomorrow">उद्या</string>
+    <string name="date_today_inline">आज</string>
+    <string name="date_tomorrow_inline">उद्या</string>
 </resources>

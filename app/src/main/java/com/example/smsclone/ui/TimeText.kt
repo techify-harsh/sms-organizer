@@ -39,10 +39,10 @@ object TimeText {
         else -> weekdayDate.format(Date(ms))
     }
 
-    /** Reminder dates: "today", "tomorrow", else "2 Nov" (with year when not this year). Used in notifications too. */
-    fun dateLabel(ms: Long, now: Long = System.currentTimeMillis()): String = when {
-        sameDay(ms, now) -> "today"
-        sameDay(ms, now + 86_400_000L) -> "tomorrow"
+    /** Reminder dates: "today", "tomorrow" (in the app language), else "2 Nov" (with year when not this year). Used in notifications too. */
+    fun dateLabel(context: Context, ms: Long, now: Long = System.currentTimeMillis()): String = when {
+        sameDay(ms, now) -> context.getString(R.string.date_today_inline)
+        sameDay(ms, now + 86_400_000L) -> context.getString(R.string.date_tomorrow_inline)
         sameYear(ms, now) -> dayMonth.format(Date(ms))
         else -> dayMonthYear.format(Date(ms))
     }

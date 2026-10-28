@@ -125,6 +125,7 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
     }
     LazyColumn(Modifier.fillMaxSize().background(c.bg).testTag("reminders-list")) {
         items(list, key = { it.id }) { r ->
+            val ctx = LocalContext.current
             val now = System.currentTimeMillis()
             val due = r.dueAt
             val tone = when {
@@ -136,11 +137,11 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
             val timed = r.type != ReminderType.BILL && r.type != ReminderType.ORDER
             val dateLine = due?.let {
                 when {
-                    r.type == ReminderType.ORDER -> stringResource(R.string.reminder_arriving).format(TimeText.dateLabel(it, now))
+                    r.type == ReminderType.ORDER -> stringResource(R.string.reminder_arriving).format(TimeText.dateLabel(ctx, it, now))
                     timed -> stringResource(R.string.reminder_at).format(TimeText.dateTime(it))
                     tone == DateTone.Today -> stringResource(R.string.reminder_due_today)
-                    tone == DateTone.Overdue -> stringResource(R.string.reminder_overdue).format(TimeText.dateLabel(it, now))
-                    else -> stringResource(R.string.reminder_due_on).format(TimeText.dateLabel(it, now))
+                    tone == DateTone.Overdue -> stringResource(R.string.reminder_overdue).format(TimeText.dateLabel(ctx, it, now))
+                    else -> stringResource(R.string.reminder_due_on).format(TimeText.dateLabel(ctx, it, now))
                 }
             }
             val subtitle = if (r.type == ReminderType.CUSTOM && r.sourceFamily != null) listOfNotNull(r.subtitle, stringResource(R.string.reminder_custom_attached)).joinToString(" · ") else r.subtitle

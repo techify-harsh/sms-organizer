@@ -47,7 +47,7 @@
     <string name="settings_use_system_theme_sub">మీ సొంత థీమ్ ఎంచుకోవడానికి ఆఫ్ చేయండి</string>
     <string name="settings_theme">థీమ్</string>
     <string name="settings_section_app">యాప్</string>
-    <string name="settings_about">పరిచయం</string>
+    <string name="settings_about">గురించి</string>
     <string name="settings_group">గ్రూప్ సందేశాలు</string>
     <string name="settings_group_sub">ఒకేసారి చాలా మందికి రాస్తే ఏమవుతుంది</string>
     <string name="group_chat">చాట్: గ్రూప్ అంతటికీ ఒకే సంభాషణ</string>
@@ -65,7 +65,7 @@
     <string name="notif_offers_sub">ప్రచార సందేశాలు, శబ్దం లేకుండా</string>
     <string name="notif_reminders">రిమైండర్‌లు</string>
     <string name="notif_reminders_sub">బిల్లులు ముందు రోజు, గడువు రోజున</string>
-    <string name="notif_wake">స్క్రీన్ మేల్కొలుపు</string>
+    <string name="notif_wake">స్క్రీన్‌ను మేల్కొలుపు</string>
     <string name="notif_wake_sub">ఫోన్ లాక్‌లో ఉన్నప్పుడు ఎవరి సందేశమో కోడో వస్తే స్క్రీన్ కొన్ని సెకన్లు వెలుగుతుంది</string>
     <string name="action_copy">కాపీ</string>
     <string name="action_delete">తొలగించు</string>
@@ -89,6 +89,12 @@
     <string name="notif_otp_a11y">వన్-టైమ్ కోడ్ %1$s</string>
     <string name="notif_otp_from">%1$s నుండి కోడ్</string>
     <string name="notif_otp_title">కోడ్ %1$s</string>
-    <string name="reminder_arriving">%1$s న చేరుతుంది</string>
-    <string name="reminder_due_on">గడువు %1$s</string>
+    <string name="reminder_arriving">చేరిక: %1$s</string>
+    <string name="reminder_due_on">గడువు: %1$s</string>
+    <string name="reminder_due_today">ఈరోజు గడువు</string>
+    <string name="date_today">ఈరోజు</string>
+    <string name="date_yesterday">నిన్న</string>
+    <string name="date_tomorrow">రేపు</string>
+    <string name="date_today_inline">ఈరోజు</string>
+    <string name="date_tomorrow_inline">రేపు</string>
 </resources>
