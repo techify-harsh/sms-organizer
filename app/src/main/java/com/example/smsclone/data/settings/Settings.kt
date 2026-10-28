@@ -101,6 +101,21 @@ class Settings(private val context: Context) {
 
     val unreadOnly: Flow<Boolean> = prefs.map { it.unreadOnly }
 
+    /** Fix #1: the last message that should have alerted and did not, and why. Cleared by the next clean arrival or by the user. */
+    data class MissedAlert(val problem: String, val channel: String, val from: String, val at: Long)
+
+    val missedAlert: Flow<MissedAlert?> = context.prefs.data.map { p ->
+        p[MISSED_PROBLEM]?.let { MissedAlert(it, p[MISSED_CHANNEL] ?: "", p[MISSED_FROM] ?: "", p[MISSED_AT] ?: 0L) }
+    }
+
+    suspend fun setMissedAlert(a: MissedAlert) {
+        context.prefs.edit { it[MISSED_PROBLEM] = a.problem; it[MISSED_CHANNEL] = a.channel; it[MISSED_FROM] = a.from; it[MISSED_AT] = a.at }
+    }
+
+    suspend fun clearMissedAlert() {
+        context.prefs.edit { it.remove(MISSED_PROBLEM); it.remove(MISSED_CHANNEL); it.remove(MISSED_FROM); it.remove(MISSED_AT) }
+    }
+
     suspend fun notifyNow(): Notify = notify.first()
     suspend fun prefsNow(): Prefs = prefs.first()
 
@@ -162,5 +177,9 @@ class Settings(private val context: Context) {
         val WAKE_SCREEN = booleanPreferencesKey("wake_screen")
         val GROUP_MODE = stringPreferencesKey("group_mode")
         val CLASSIC_LAYOUT = booleanPreferencesKey("classic_layout")
+        val MISSED_PROBLEM = stringPreferencesKey("missed_alert_problem")
+        val MISSED_CHANNEL = stringPreferencesKey("missed_alert_channel")
+        val MISSED_FROM = stringPreferencesKey("missed_alert_from")
+        val MISSED_AT = longPreferencesKey("missed_alert_at")
     }
 }

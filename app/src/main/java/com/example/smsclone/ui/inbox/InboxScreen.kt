@@ -54,6 +54,9 @@ import com.example.smsclone.R
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.ui.AppState
 import com.example.smsclone.ui.TimeText
+import com.example.smsclone.data.settings.Settings
+import com.example.smsclone.notify.NotificationHealth
+import androidx.compose.ui.platform.LocalContext
 import com.example.smsclone.ui.components.Banner
 import com.example.smsclone.ui.components.CategoryChipRow
 import com.example.smsclone.ui.components.ClassicCategoryBar
@@ -86,6 +89,7 @@ fun InboxScreen(
     onOpenDesign: () -> Unit,
     onRequestDefault: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onOpenPhoneGuide: () -> Unit = {},
 ) {
     val c = AppTheme.colors
     val category by vm.category.collectAsStateWithLifecycle()
@@ -93,6 +97,7 @@ fun InboxScreen(
     val starred by vm.starred.collectAsStateWithLifecycle()
     val unread by vm.unreadByCategory.collectAsStateWithLifecycle()
     val unreadOnly by vm.unreadOnly.collectAsStateWithLifecycle()
+    val missed by vm.missedAlert.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val classic = prefs.classicLayout
@@ -207,6 +212,8 @@ fun InboxScreen(
                     Banner(stringResource(R.string.banner_not_default), stringResource(R.string.action_fix), danger = true, onAction = onRequestDefault)
                 } else if (!appState.notificationsEnabled) {
                     Banner(stringResource(R.string.banner_notifications_off), stringResource(R.string.action_fix), onAction = onOpenNotificationSettings)
+                } else if (missed != null) {
+                    MissedAlertBanner(missed!!, onOpenPhoneGuide, onDismiss = vm::dismissMissedAlert)
                 }
                 val unreadHere = unread[category] ?: 0
                 if (!classic) {
@@ -398,5 +405,22 @@ private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String)
         },
         // The row must be opaque, or the action label behind it shows through at rest.
         content = { Box(Modifier.fillMaxWidth().background(c.bg)) { content() } },
+    )
+}
+
+/** Fix #1: names the message that came in silently and the switch to blame, with a way to that switch. */
+@Composable
+private fun MissedAlertBanner(missed: Settings.MissedAlert, onOpenPhoneGuide: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val problem = NotificationHealth.parse(missed.problem) ?: return
+    val text = stringResource(R.string.health_missed, missed.from, TimeText.clock(missed.at), NotificationHealth.reason(context, problem, missed.channel))
+    val fix = NotificationHealth.fixIntent(context, problem, missed.channel)
+    Banner(
+        text,
+        stringResource(if (fix == null) R.string.action_show_me else R.string.action_fix),
+        danger = true,
+        secondaryLabel = stringResource(R.string.action_dismiss),
+        onSecondary = onDismiss,
+        onAction = { if (fix == null) onOpenPhoneGuide() else NotificationHealth.open(context, fix) },
     )
 }

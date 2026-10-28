@@ -341,4 +341,33 @@
     <string name="pitch_two_title">Stays on this phone</string>
     <string name="pitch_two_body">Sorting happens on the device. No account, no server, no ads. Backups go only where you put them.</string>
     <string name="pitch_page">Page %1$d of %2$d</string>
+
+    <!-- Fix #1: notification health check -->
+    <string name="health_missed">A message from %1$s at %2$s came in without an alert. %3$s</string>
+    <string name="health_now">Alerts may not reach you. %1$s</string>
+    <string name="health_permission">The app is not allowed to show notifications.</string>
+    <string name="health_app_blocked">Notifications for this app are turned off in phone settings.</string>
+    <string name="health_channel_off">The %1$s category is turned off in phone settings.</string>
+    <string name="health_channel_silent">The %1$s category is set to silent in phone settings.</string>
+    <string name="health_background">Battery settings stop this app from running in the background.</string>
+    <string name="health_not_shown">Your phone hid it. Some phones need one more setting.</string>
+    <string name="health_dnd">Do Not Disturb was on and does not let messages through.</string>
+    <string name="action_show_me">Show me</string>
+    <string name="settings_phone_guide">Phone-specific settings</string>
+    <string name="settings_phone_guide_sub">Battery and notification switches some phones add</string>
+    <string name="guide_title">Phone settings that stop alerts</string>
+    <string name="guide_intro">Some phones pause apps in the background to save battery, and that can hold back message alerts. Find your phone below. Menu names change between versions, so look for the nearest match.</string>
+    <string name="guide_yours">Your phone</string>
+    <string name="guide_samsung_title">Samsung</string>
+    <string name="guide_samsung">1. Settings › Notifications › App notifications: open this app and check every category is on. People and One-time codes matter most.\n2. Settings › Battery › Background usage limits › Never sleeping apps: add this app.\n3. Long-press the app icon › App info › Battery: choose Unrestricted.</string>
+    <string name="guide_xiaomi_title">Xiaomi, Redmi, POCO</string>
+    <string name="guide_xiaomi">1. Long-press the app icon › App info › Autostart: turn it on.\n2. App info › Battery saver: choose No restrictions.\n3. App info › Notifications: allow them, and turn on Lock screen and Floating notifications.</string>
+    <string name="guide_oneplus_title">OnePlus, OPPO, realme</string>
+    <string name="guide_oneplus">1. Long-press the app icon › App info › Battery usage: allow background activity, and Auto launch where it is offered.\n2. App info › Notifications: allow every category.\n3. In recent apps, lock this app so clearing them leaves it running.</string>
+    <string name="guide_vivo_title">vivo, iQOO</string>
+    <string name="guide_vivo">1. Settings › Battery › Background power consumption management: allow this app.\n2. Settings › Apps › Autostart: turn it on for this app.\n3. Settings › Notifications and status bar: allow notifications for this app.</string>
+    <string name="guide_other_title">Other phones</string>
+    <string name="guide_other">1. Long-press the app icon › App info › Notifications: allow every category.\n2. App info › Battery: choose Unrestricted.\n3. Check that Do Not Disturb lets messages through.</string>
+    <string name="guide_open_notifications">Open this app\'s notification settings</string>
+    <string name="guide_open_app">Open this app\'s battery and app settings</string>
 </resources>

@@ -55,10 +55,18 @@ check F01-N2 "$([ -n "$X" ] && [ "$after" -lt "$before" ] && echo 1 || echo 0)" 
 adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity -a android.intent.action.SENDTO -d smsto:9876543210 >/dev/null 2>&1; sleep 2.5
 check F10-E2 "$(dumpui | grep -c '98765 43210')" "smsto: intent opens the conversation for that number"
 adb shell input keyevent 4
+# Fix #1: take the permission away, send a message, and the app must record which switch stopped the alert; give it back and the record clears.
+missed(){ adb shell run-as $PKG cat files/datastore/settings.preferences_pb 2>/dev/null | strings -n 3 | grep -A1 missed_alert_problem | tail -1; }
+adb shell pm revoke $PKG android.permission.POST_NOTIFICATIONS; sleep 1
+adb emu sms send 7700${T}02 "Radio test: silent hello" >/dev/null; sleep 4
+check NH-H4 "$(missed | grep -c PERMISSION)" "a message with notifications refused records the switch ($(missed))"
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 3; adb shell input keyevent 3; sleep 1
+check NH-H5 "$([ -z "$(missed)" ] && echo 1 || echo 0)" "the record clears once the switch is back on and the app is opened"
 crashes=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "$PKG")
 check CR-H1 "$([ "$crashes" = 0 ] && echo 1 || echo 0)" "no crashes in logcat for the package ($crashes)"
 # clean up the radio senders
-for a in VM-TSTOTP-S AD-TSTOFR-P "+917700${T}01"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
+for a in VM-TSTOTP-S AD-TSTOFR-P "+917700${T}01" "+917700${T}02"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
 
 note "== total: $pass passed, $fail failed"
 [ "$fail" = 0 ]

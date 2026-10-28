@@ -28,8 +28,9 @@ import com.example.smsclone.ui.theme.LightTokens
 
 class Notifier(private val context: Context) {
 
-    fun notifyIncoming(result: Ingest.Result) {
-        if (!canPost()) return
+    /** Posts the alert for a new message and returns its notification id, or null when the app may not post. */
+    fun notifyIncoming(result: Ingest.Result): Int? {
+        if (!canPost()) return null
         val thread = result.thread
         val sms = result.sms
         val id = idFor(thread.senderFamily)
@@ -100,6 +101,17 @@ class Notifier(private val context: Context) {
             }
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
+        return id
+    }
+
+    /** The channel [notifyIncoming] posts on, for the health check. */
+    fun incomingChannel(result: Ingest.Result): String {
+        val card = result.reminder?.takeIf { it.status == com.example.smsclone.data.db.ReminderStatus.ACTIVE }
+        return when {
+            result.message.otpCode != null -> CHANNEL_TRANSACTIONS
+            card != null -> CHANNEL_REMINDERS
+            else -> channelFor(result.thread.category)
+        }
     }
 
     /** A reminder's alarm fired (bill due tomorrow / today). */

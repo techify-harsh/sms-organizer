@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.ViewModel
@@ -44,6 +45,7 @@ import com.example.smsclone.Graph
 import com.example.smsclone.data.settings.GroupMode
 import com.example.smsclone.R
 import com.example.smsclone.data.settings.Settings as Prefs
+import com.example.smsclone.notify.NotificationHealth
 import com.example.smsclone.notify.Notifier
 import com.example.smsclone.ui.AppState
 import com.example.smsclone.ui.components.Banner
@@ -136,21 +138,32 @@ class NotificationSettingsViewModel : ViewModel() {
 
 /** S10: per-category toggles plus a self-check, the thing the original's users missed most. */
 @Composable
-fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppState, onBack: () -> Unit, onRequestDefault: () -> Unit) {
+fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppState, onBack: () -> Unit, onRequestDefault: () -> Unit, onOpenPhoneGuide: () -> Unit = {}) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val prefs by vm.notify.collectAsStateWithLifecycle()
     val openSystem = {
         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
-    fun channelHint(channel: String): String? =
-        if (Notifier.channelEnabled(context, channel)) null else context.getString(R.string.notif_channel_off)
+    fun channelHint(channel: String): String? = when (NotificationHealth.diagnose(NotificationHealth.read(context, channel))) {
+        NotificationHealth.Problem.CHANNEL_OFF -> context.getString(R.string.notif_channel_off)
+        NotificationHealth.Problem.CHANNEL_SILENT -> context.getString(R.string.health_channel_silent, NotificationHealth.channelName(context, channel))
+        else -> null
+    }
+    // Fix #1: beyond "blocked or not", name a battery or Do Not Disturb switch even before a message is missed.
+    val wider = NotificationHealth.diagnose(NotificationHealth.read(context, Notifier.CHANNEL_PERSONAL))
+        ?.takeIf { it == NotificationHealth.Problem.BACKGROUND_RESTRICTED || it == NotificationHealth.Problem.DND }
 
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_notifications), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
             when {
                 !appState.isDefaultSmsApp -> Banner(stringResource(R.string.notif_check_not_default), stringResource(R.string.action_fix), danger = true, onAction = onRequestDefault)
                 !appState.notificationsEnabled -> Banner(stringResource(R.string.notif_check_blocked), stringResource(R.string.action_fix), danger = true, onAction = openSystem)
+                wider != null -> Banner(
+                    stringResource(R.string.health_now, NotificationHealth.reason(context, wider, Notifier.CHANNEL_PERSONAL)),
+                    stringResource(R.string.action_fix), danger = true,
+                    onAction = { NotificationHealth.fixIntent(context, wider, Notifier.CHANNEL_PERSONAL)?.let { NotificationHealth.open(context, it) } },
+                )
                 else -> Banner(stringResource(R.string.notif_check_ok), stringResource(R.string.notif_check_title), onAction = openSystem)
             }
             SettingsToggleRow(stringResource(R.string.notif_people), channelHint(Notifier.CHANNEL_PERSONAL) ?: stringResource(R.string.notif_people_sub), prefs.personal, onChange = vm::setPersonal)
@@ -159,6 +172,39 @@ fun NotificationSettingsScreen(vm: NotificationSettingsViewModel, appState: AppS
             SettingsToggleRow(stringResource(R.string.notif_reminders), channelHint(Notifier.CHANNEL_REMINDERS) ?: stringResource(R.string.notif_reminders_sub), prefs.reminders, onChange = vm::setReminders)
             SettingsToggleRow(stringResource(R.string.notif_wake), stringResource(R.string.notif_wake_sub), prefs.wakeScreen, onChange = vm::setWakeScreen)
             SettingsRow(stringResource(R.string.action_open_system_settings), stringResource(R.string.notif_system_sub), onClick = openSystem)
+            SettingsRow(stringResource(R.string.settings_phone_guide), stringResource(R.string.settings_phone_guide_sub), onClick = onOpenPhoneGuide)
+            Spacer(Modifier.height(Space.huge))
+        }
+    }
+}
+
+/** Fix #1: the battery and notification extras phone makers add, the phone in hand first. */
+@Composable
+fun PhoneGuideScreen(onBack: () -> Unit) {
+    val c = AppTheme.colors
+    val context = LocalContext.current
+    val mine = NotificationHealth.maker()
+    val sections = listOf(
+        NotificationHealth.Maker.SAMSUNG to (R.string.guide_samsung_title to R.string.guide_samsung),
+        NotificationHealth.Maker.XIAOMI to (R.string.guide_xiaomi_title to R.string.guide_xiaomi),
+        NotificationHealth.Maker.ONEPLUS_OPPO to (R.string.guide_oneplus_title to R.string.guide_oneplus),
+        NotificationHealth.Maker.VIVO to (R.string.guide_vivo_title to R.string.guide_vivo),
+        NotificationHealth.Maker.OTHER to (R.string.guide_other_title to R.string.guide_other),
+    ).sortedBy { it.first != mine }
+    Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.guide_title), onBack = onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState()).testTag("phone-guide")) {
+            Text(stringResource(R.string.guide_intro), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(Size.gutter))
+            sections.forEach { (maker, res) ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = Size.gutter, vertical = Space.md)) {
+                    Text(stringResource(res.first), style = AppType.base, color = c.text, fontWeight = FontWeight.Medium)
+                    if (maker == mine) Text(stringResource(R.string.guide_yours), style = AppType.sm, color = c.accent)
+                    Text(stringResource(res.second), style = AppType.sm, color = c.textSecondary, modifier = Modifier.padding(top = Space.xs))
+                }
+            }
+            SettingsRow(stringResource(R.string.guide_open_notifications), onClick = {
+                NotificationHealth.fixIntent(context, NotificationHealth.Problem.APP_BLOCKED, "")?.let { NotificationHealth.open(context, it) }
+            })
+            SettingsRow(stringResource(R.string.guide_open_app), onClick = { NotificationHealth.open(context, NotificationHealth.appDetails(context.packageName)) })
             Spacer(Modifier.height(Space.huge))
         }
     }

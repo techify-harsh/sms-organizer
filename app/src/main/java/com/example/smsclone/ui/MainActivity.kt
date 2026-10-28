@@ -40,6 +40,8 @@ import com.example.smsclone.ui.search.SearchScreen
 import com.example.smsclone.ui.search.SearchViewModel
 import com.example.smsclone.ui.settings.AboutScreen
 import com.example.smsclone.ui.settings.NotificationSettingsScreen
+import com.example.smsclone.ui.settings.PhoneGuideScreen
+import com.example.smsclone.notify.NotificationHealth
 import com.example.smsclone.ui.settings.NotificationSettingsViewModel
 import com.example.smsclone.ui.settings.SettingsScreen
 import com.example.smsclone.ui.settings.PrefsViewModel
@@ -120,6 +122,7 @@ class MainActivity : ComponentActivity() {
             if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
             Graph.scope.launch { Graph.ingest.fullSync() }
         }
+        Graph.scope.launch { NotificationHealth.recheck(this@MainActivity, Graph.settings) }
     }
 
     fun requestDefaultRole() {
@@ -197,6 +200,7 @@ class MainActivity : ComponentActivity() {
                     onOpenDesign = { nav.navigate("design") },
                     onRequestDefault = { requestDefaultRole() },
                     onOpenNotificationSettings = { openNotificationSettings() },
+                    onOpenPhoneGuide = { nav.navigate("settings/phone-guide") },
                 )
             }
             composable("list/{kind}", arguments = listOf(navArgument("kind") { type = NavType.StringType })) { entry ->
@@ -242,8 +246,9 @@ class MainActivity : ComponentActivity() {
             composable("firstrun") { FirstRunFlow(onDone = { nav.popBackStack() }) }
             composable("settings/notifications") {
                 val vm: NotificationSettingsViewModel = viewModel()
-                NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() })
+                NotificationSettingsScreen(vm = vm, appState = appState, onBack = { nav.popBackStack() }, onRequestDefault = { requestDefaultRole() }, onOpenPhoneGuide = { nav.navigate("settings/phone-guide") })
             }
+            composable("settings/phone-guide") { PhoneGuideScreen(onBack = { nav.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
             composable(
                 "conversation/{family}",

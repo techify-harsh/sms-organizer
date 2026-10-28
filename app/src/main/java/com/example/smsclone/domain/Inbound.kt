@@ -2,9 +2,11 @@ package com.example.smsclone.domain
 
 import android.content.Context
 import android.telephony.SmsMessage
+import kotlinx.coroutines.delay
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.notify.NotificationHealth
 import com.example.smsclone.notify.Notifier
 import com.example.smsclone.notify.ScreenWake
 
@@ -32,9 +34,31 @@ class Inbound(
             else -> prefs.personal
         }
         if (!wanted) return
-        notifier.notifyIncoming(result)
+        val posted = notifier.notifyIncoming(result)
         if (ScreenWake.shouldWake(prefs.wakeScreen, result.thread.category, result.message.otpCode != null, result.thread.muted, ScreenWake.screenOn(context))) {
             ScreenWake.wake(context)
         }
+        checkHealth(result, posted)
+    }
+
+    /**
+     * Fix #1: give the system a moment to list the notification, then confirm it is there and could make a sound.
+     * A message the user already read (the chat was open) counts as seen, so it never reads as "not shown".
+     */
+    private suspend fun checkHealth(result: Ingest.Result, notificationId: Int?) {
+        val channel = notifier.incomingChannel(result)
+        delay(HEALTH_DELAY_MS)
+        val seen = store.get(result.sms.id)?.read != false
+        val signals = NotificationHealth.read(context, channel, notificationId?.takeUnless { seen })
+        val problem = NotificationHealth.diagnose(signals)
+        if (problem == null) {
+            settings.clearMissedAlert()
+        } else {
+            settings.setMissedAlert(Settings.MissedAlert(problem.name, channel, result.thread.displayName, System.currentTimeMillis()))
+        }
+    }
+
+    private companion object {
+        const val HEALTH_DELAY_MS = 1_200L
     }
 }

@@ -42,6 +42,8 @@ class InboxViewModel : ViewModel() {
     val unreadOnly: StateFlow<Boolean> = Graph.settings.unreadOnly.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val prefs: StateFlow<Settings.Prefs> = Graph.settings.prefs.stateIn(viewModelScope, SharingStarted.Eagerly, Settings.Prefs())
     private var userPicked = false
+    val missedAlert: StateFlow<Settings.MissedAlert?> = Graph.settings.missedAlert.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    fun dismissMissedAlert() = io { Graph.settings.clearMissedAlert() }
 
     init {
         // S26 "Open on": the last used tab or a fixed one, read once at start.
