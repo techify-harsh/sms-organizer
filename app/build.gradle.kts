@@ -19,6 +19,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // English only: also drops the translations bundled in AndroidX libraries, so dialogs and pickers match the app.
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"

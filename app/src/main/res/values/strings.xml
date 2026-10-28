@@ -334,8 +334,6 @@
     <string name="attach_note">The contact goes as a vCard in the text of the message. This app does not send MMS, so there is no file attachment; most phones still offer to save it.</string>
     <string name="attach_empty">No contact matches</string>
     <string name="attach_permission">Allow access to contacts to pick one</string>
-    <string name="general_language">App language</string>
-    <string name="language_system">Phone\'s language</string>
     <string name="pitch_one_title">Sorted before you look</string>
     <string name="pitch_one_body">People, Updates and Offers each get their own tab. Codes, bills and bookings are pulled out so you do not have to dig.</string>
     <string name="pitch_two_title">Stays on this phone</string>

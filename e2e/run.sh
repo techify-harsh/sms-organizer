@@ -48,10 +48,22 @@ adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/
 check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=com.example.smsclone') custom views)"
 adb emu sms send AD-TSTOFR-P "Radio promo: 50% off. Reply STOP" >/dev/null; sleep 2
 check F04-H1 "$([ "$(chan promotions)" -ge 1 ] && echo 1 || echo 0)" "promo over the radio lands on the quiet Offers channel"
+# Start the Delete check from an empty shade, so leftovers from the specs and Android's grouping cannot hide the button.
+adb shell cmd statusbar expand-notifications; sleep 1.5
+C=$(dumpui | awk '/^Clear all /{print $(NF-1), $NF; exit}'); [ -n "$C" ] && adb shell input tap $C; sleep 1; adb shell cmd statusbar collapse; sleep 1
+adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; waitfor 'titles | grep -q "Code 775533"'
 before=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
 adb shell cmd statusbar expand-notifications; sleep 1.5
-# The Delete under the code notification: Android 11+ lifts the personal message into "Conversations" above it.
-D=$(dumpui | awk '/^Code from TSTOTP /{oy=$NF} /^Delete /{ if (oy && $NF > oy && (!best || $NF < by)) { best=$0; by=$NF } } END { print best }')
+# The Delete under the code notification. Android 11+ lifts the personal message into "Conversations" above it, and
+# Android 16+ bundles the app's notifications into a collapsed group whose items are collapsed too: open the nearest
+# Expand at or above the code line until its Delete shows.
+pick(){ echo "$1" | awk '/775533|^Code from TSTOTP /{ if (!oy) oy=$NF } /^Delete /{ if (oy && $NF > oy && (!best || $NF < by)) { best=$0; by=$NF } } END { print best }'; }
+D=""
+for _ in 1 2 3 4 5 6; do
+  sleep 1.5; U=$(dumpui); D=$(pick "$U"); [ -n "$D" ] && break
+  E=$(echo "$U" | awk '/775533|^Code from TSTOTP /{ if (!oy) oy=$NF } { y[NR]=$NF; l[NR]=$0 } END { for (i=1;i<=NR;i++) if (l[i] ~ /^Expand / && y[i] <= oy+30) e=l[i]; print e }')
+  [ -n "$E" ] && adb shell input tap $(echo $E | awk '{print $(NF-1), $NF}') # an empty dump (it happens) just retries
+done
 X=$(echo $D | awk '{print $(NF-1)}'); Y=$(echo $D | awk '{print $NF}')
 if [ -n "$X" ]; then adb shell input tap $X $Y; sleep 2; fi; adb shell cmd statusbar collapse
 after=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)

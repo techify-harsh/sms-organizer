@@ -53,7 +53,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smsclone.Graph
-import com.example.smsclone.ui.AppLocale
 import com.example.smsclone.R
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.settings.AutoBackup
@@ -153,9 +152,6 @@ fun themeLabel(v: String): String = when (v) {
 fun fontLabel(v: String): String = when (v) { FontSize.SMALL -> stringResource(R.string.font_small); FontSize.LARGE -> stringResource(R.string.font_large); else -> stringResource(R.string.font_normal) }
 
 @Composable
-fun languageLabel(tag: String): String = if (tag.isEmpty()) stringResource(R.string.language_system) else AppLocale.nativeName(tag)
-
-@Composable
 fun folderLabel(v: String): String = if (v == DefaultFolder.LAST) stringResource(R.string.general_folder_last) else categoryLabel(v)
 
 @Composable
@@ -166,8 +162,6 @@ fun autoBackupLabel(v: String): String = when (v) { AutoBackup.DAILY -> stringRe
 @Composable
 fun GeneralSettingsScreen(vm: PrefsViewModel, onBack: () -> Unit) {
     val c = AppTheme.colors
-    val context = LocalContext.current
-    val language = remember { AppLocale.current(context) }
     val p by vm.prefs.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.settings_general), onBack = onBack) }) { padding ->
@@ -176,7 +170,6 @@ fun GeneralSettingsScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             SettingsRow(stringResource(R.string.general_default_folder), null, value = folderLabel(p.defaultFolder), chevron = false) { dialog = "folder" }
             SettingsRow(stringResource(R.string.general_font), null, value = fontLabel(p.fontSize), chevron = false) { dialog = "font" }
             SettingsToggleRow(stringResource(R.string.general_24h), null, p.use24h) { on -> vm.io { Graph.settings.setUse24h(on) } }
-            SettingsRow(stringResource(R.string.general_language), null, value = languageLabel(language), chevron = false) { dialog = "language" }
             Spacer(Modifier.height(Space.huge))
         }
     }
@@ -184,10 +177,6 @@ fun GeneralSettingsScreen(vm: PrefsViewModel, onBack: () -> Unit) {
         "signature" -> TextDialog(stringResource(R.string.general_signature), p.signature, stringResource(R.string.general_signature_sub), onSave = { vm.io { Graph.settings.setSignature(it) }; dialog = null }, onDismiss = { dialog = null })
         "folder" -> ChoiceDialog(stringResource(R.string.general_default_folder), DefaultFolder.ALL.map { it to folderLabel(it) }, p.defaultFolder, onPick = { vm.io { Graph.settings.setDefaultFolder(it) }; dialog = null }, onDismiss = { dialog = null })
         "font" -> ChoiceDialog(stringResource(R.string.general_font), FontSize.ALL.map { it to fontLabel(it) }, p.fontSize, onPick = { vm.io { Graph.settings.setFontSize(it) }; dialog = null }, onDismiss = { dialog = null })
-        "language" -> ChoiceDialog(stringResource(R.string.general_language), AppLocale.TAGS.map { it to languageLabel(it) }, language, onPick = { tag ->
-            dialog = null
-            (context as? android.app.Activity)?.let { AppLocale.set(it, tag) }
-        }, onDismiss = { dialog = null })
     }
 }
 

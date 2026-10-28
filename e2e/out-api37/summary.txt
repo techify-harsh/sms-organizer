@@ -1,3 +1,4 @@
+== build
 == instrumented specs
 PASS MigrationTest.from1
 PASS MigrationTest.from2
@@ -8,54 +9,54 @@ PASS A11yScreensTest.everyScreenHasLabelledClickables
 PASS F01HealthTest.nh_h1_bannerNamesTheSenderAndTheSwitchAndDismisses
 PASS F01HealthTest.nh_h3_settingsLinksToThePhoneGuide
 PASS F01HealthTest.nh_h2_hiddenAlertLeadsToThePhoneGuide
-FAIL F01IngestRaceTest.ir_e1_syncFirstThenReceiverStillNotifiesWithTheCard  FAIL: java.lang.AssertionError: and the card
-FAIL F01IngestRaceTest.ir_e2_bothAtOnceMakeOneMessageAndOneCard  FAIL: java.lang.AssertionError: exactly one of them inserted expected:<1> but was:<0>
-PASS F01LanguageTest.s01_h1_pickHindiThenThePhonesLanguage
+PASS F01IngestRaceTest.ir_e3_aReusedProviderIdIsANewMessage
+PASS F01IngestRaceTest.ir_e1_syncFirstThenReceiverStillNotifiesWithTheCard
+PASS F01IngestRaceTest.ir_e2_bothAtOnceMakeOneMessageAndOneCard
 PASS F01NotificationFocusTest.nf_h1_tapLandsOnThatMessageNotTheLatest
 PASS F01PersonalTest.f01_e3_doubleTapSendSendsOnce
 PASS F01PersonalTest.f01_e4_backClosesSelection
 PASS F01PersonalTest.f01_e2_veryLongBodyDoesNotCrash
 PASS F01PersonalTest.f01_n1_deleteChatRemovesEverything
-FAIL F01PersonalTest.f01_h1_personalMessageShowsOpensAndRepliesSent  FAIL: java.lang.AssertionError: Assert failed: The component is not displayed!
+PASS F01PersonalTest.f01_h1_personalMessageShowsOpensAndRepliesSent
 PASS F01PersonalTest.f01_e1_emojiAndAccentsSurvive
-FAIL F02OtpTest.f02_e1_amountNextToCodeIsNotTheCode  FAIL: java.lang.AssertionError: expected:<4321> but was:<null>
-FAIL F02OtpTest.f02_h1_copyCodeLinkUnderTheBubble  FAIL: java.lang.AssertionError: expected:<884421> but was:<null>
+PASS F02OtpTest.f02_e1_amountNextToCodeIsNotTheCode
+PASS F02OtpTest.f02_h1_copyCodeLinkUnderTheBubble
 PASS F03F04ClassifyTest.f04_e1_promoFromARawNumberStaysInPeople
 PASS F03F04ClassifyTest.f04_h1_promoHeaderGoesToOffers
 PASS F03F04ClassifyTest.f03_e1_twoHeadersOneBrandOneRow
 PASS F03F04ClassifyTest.f03_h1_bankAlertGoesToUpdatesUnderTheBrand
 PASS F03F04ClassifyTest.f04_h2_promoWordsWithoutSuffixGoToOffers
-FAIL F05BillTest.f05_h1_billCardWithPayAndDone  FAIL: java.lang.AssertionError: parser found no card
-FAIL F05BillTest.f05_e1_resentBillUpdatesTheSameCard  FAIL: java.lang.NullPointerException
+PASS F05BillTest.f05_h1_billCardWithPayAndDone
+PASS F05BillTest.f05_e1_resentBillUpdatesTheSameCard
 PASS F06CardsTest.f06_n1_cancellationMakesNoCard
-FAIL F06CardsTest.f06_h1_everyTypeBecomesACard  FAIL: java.lang.AssertionError: card missing for order
-FAIL F06CardsTest.f06_h2_deliveredOrderMovesToHistory  FAIL: java.lang.NullPointerException
-FAIL F06CardsTest.f06_e1_resentBookingUpdatesNotDuplicates  FAIL: java.lang.NullPointerException
+PASS F06CardsTest.f06_h1_everyTypeBecomesACard
+PASS F06CardsTest.f06_h2_deliveredOrderMovesToHistory
+PASS F06CardsTest.f06_e1_resentBookingUpdatesNotDuplicates
 PASS F07MoveTest.f07_e2_moveBackToPeople
 PASS F07MoveTest.f07_e1_moveFutureOffWritesNoRule
 PASS F07MoveTest.f07_h1_h2_moveToOffersWithFutureRule
 PASS F07PromoSuggestionTest.f07_h3_threePromosOfferAMoveThatSticks
 PASS F07PromoSuggestionTest.f07_e3_keepInPeopleSilencesTheBanner
 PASS F08SenderFlagsTest.f08_h1_pinMovesTheRowFirst
-FAIL F08SenderFlagsTest.f08_h3_e1_archiveRestoreAndArrivalUnarchives  FAIL: java.lang.AssertionError
+PASS F08SenderFlagsTest.f08_h3_e1_archiveRestoreAndArrivalUnarchives
 PASS F08SenderFlagsTest.f08_e2_restoredChatIsTheFirstRowTenTimes
 PASS F08SenderFlagsTest.f08_h2_muteSetsTheFlag
 PASS F08SenderFlagsTest.f08_h4_blockHidesSilencesAndUnblockRestores
-FAIL F08SwipeTest.sw_h2_rowSwipesRunTheConfiguredActions  FAIL: java.lang.AssertionError: timed out waiting for: unread
+PASS F08SwipeTest.sw_h2_rowSwipesRunTheConfiguredActions
 PASS F08SwipeTest.sw_h1_listSwipeChangesTheTab
 PASS F09BinTest.rb_h3_ruleCleanupsSkipTheBinAndOldEntriesExpire
 PASS F09BinTest.rb_h2_deletingAChatBinsEveryMessage
 PASS F09BinTest.rb_h1_deleteThenRestoreFromTheBin
 PASS F09RetentionTest.rt_h2_rulesScreenShowsTheChoice
-FAIL F09RetentionTest.rt_h1_oldCodesGoStarredOnesStay  FAIL: java.lang.AssertionError: expected:<1> but was:<0>
+PASS F09RetentionTest.rt_h1_oldCodesGoStarredOnesStay
 PASS F09SelectTextTest.st_h2_onlyOfferedForOneMessage
 PASS F09SelectTextTest.st_h1_selectTextShowsTheBodySelectable
-FAIL F09StarTest.f09_h1_e1_starThenUnstar  FAIL: java.lang.AssertionError: timed out waiting for: Keep this one: gate code 4471
+PASS F09StarTest.f09_h1_e1_starThenUnstar
 PASS F10ComposeTest.f10_e1_sendDisabledWithoutARecipient
 PASS F10ComposeTest.f10_h1_composeToANumberLandsInTheConversation
 PASS F10ContactPickerTest.f10_e3_invalidNumberShowsTheHelper
 PASS F10ContactPickerTest.f10_h3_pickAContactFromThreeLettersAndSend
-FAIL F10DeliveryTest.f10_h5_radioSendGetsARealDeliveryReport  FAIL: java.lang.AssertionError: expected:<0> but was:<-1>
+PASS F10DeliveryTest.f10_h5_radioSendGetsARealDeliveryReport
 PASS F10DeliveryTest.f10_e5_lateReportForAReusedIdIsIgnored
 PASS F10DeliveryTest.f10_h4_deliveryReportShowsDeliveredUnderTheBubble
 PASS F10DeliveryTest.f10_e4_failedReportShowsNotDelivered
@@ -67,7 +68,7 @@ PASS F10ScheduleTest.f10_e4_rearmSendsAnOverduePendingRow
 PASS F11CustomReminderTest.f11_n1_emptyNameAndMissingTimeAreRefused
 FAIL F11CustomReminderTest.f11_h1_formCreatesACardThatFiresAndCloses  FAIL: java.lang.AssertionError: timed out waiting for: Parcel at the gate, code 7712
 PASS F11CustomReminderTest.f11_h2_remindMeFromASelectedMessage
-FAIL F12SearchTest.f12_h1_h2_e1_e2_wordNumberNoneAndOneChar  FAIL: java.lang.AssertionError: timed out waiting for: The zebra63515 is in the garden
+PASS F12SearchTest.f12_h1_h2_e1_e2_wordNumberNoneAndOneChar
 PASS F13AutoBackupTest.bk_h5_aStoppedScheduleReadsAsOverdue
 PASS F13AutoBackupTest.bk_h4_aFailedScheduledBackupIsNeverSilent
 PASS F13AutoBackupTest.bk_h3_workerWritesAFileAndPruneKeepsThree
@@ -102,4 +103,4 @@ PASS F10-E2 smsto: intent opens the conversation for that number
 PASS NH-H4 a message with notifications refused records the switch (PERMISSION)
 PASS NH-H5 the record clears once the switch is back on and the app is opened
 PASS CR-H1 no crashes in logcat for the package (0)
-== total: 84 passed, 18 failed
+== total: 100 passed, 2 failed
