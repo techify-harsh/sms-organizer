@@ -1,0 +1,783 @@
+{
+  "version": 1,
+  "about": "Bank SMS rules for the Finance tab. One rule per wording; first match wins, in file order per sender. Add a rule with at least one masked example (digits to 9, names generic), run FinanceRulesTest, then bump version so the app re-parses old SMS. Named groups: amount last4 merchant date bal os total min due dir. Macros: {AMT} {CUR} {NUM} {X} {DATE}.",
+  "issuers": [
+    {"id": "HDFC", "name": "HDFC", "senders": ["HDFCBK", "HDFCBN", "HDFCCC", "PAYZAP"]},
+    {"id": "IOB", "name": "IOB", "senders": ["IOBCHN", "IOBBNK", "IOBBANK"]},
+    {"id": "ICICI", "name": "ICICI", "senders": ["ICICIT", "ICICIB", "ICICIO", "ICICIS", "ICIBNK"]},
+    {"id": "SBI", "name": "SBI", "senders": ["SBICRD", "SBIINB", "SBIUPI", "CBSSBI", "SBIPSG", "ATMSBI"]},
+    {"id": "SBM", "name": "SBM", "senders": ["SBMIND", "SBMSMS"]},
+    {"id": "AXIS", "name": "Axis", "senders": ["AXISBK", "AXISBN"]},
+    {"id": "YES", "name": "YES", "senders": ["YESBNK"]},
+    {"id": "IDFC", "name": "IDFC", "senders": ["IDFCFB", "IDFCFR"]},
+    {"id": "DCB", "name": "DCB", "senders": ["DCBBNK", "DCBANK"]},
+    {"id": "AMEX", "name": "Amex", "senders": ["AMEXIN", "MYAMEX"]},
+    {"id": "KOTAK", "name": "Kotak", "senders": ["KOTAKB", "KOTAKM"]},
+    {"id": "IDBI", "name": "IDBI", "senders": ["IDBIBK"]},
+    {"id": "BOB", "name": "BOB", "senders": ["BOBTXN", "BOBSMS", "BOBCRD"]},
+    {"id": "PAYTM", "name": "Paytm", "senders": ["PYTMBK", "PAYTMB"]},
+    {"id": "SWIGGY", "name": "Swiggy", "senders": ["SWIGGY"], "generic": false}
+  ],
+  "rules": [
+    {
+      "id": "hdfc.card.spent", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "spent {AMT} on (?:HDFC Bank )?(?:CREDIT |DEBIT )?Card {X}(?<last4>\\d{4}) at (?<merchant>.+?)(?: In: .+?)? (?:on|Date:) (?<date>{DATE})",
+      "examples": [
+        {"sms": "Spent Rs.999.99 On HDFC Bank Card 9999 At SWIGGY On 2026-10-19:14:30:05.Not You? To Block+Reissue Call 99999999/SMS BLOCK CC 9999 to 9999999999",
+         "expect": {"kind": "txn", "direction": "debit", "amount": "999.99", "account": "card", "last4": "9999", "merchant": "SWIGGY", "date": "2026-10-19"}},
+        {"sms": "You've spent Rs.9999 On HDFC Bank CREDIT Card xx9999 At MAKEMYTRIP INDIA PVT L On 2026-10-19:09:15:00 Avl bal: Rs.99999.99 Curr O/s: Rs.9999.99 Not you?Call 99999999",
+         "expect": {"amount": "9999", "last4": "9999", "merchant": "MAKEMYTRIP INDIA PVT L", "balance": "99999.99", "balanceKind": "limit", "outstanding": "9999.99"}},
+        {"sms": "ALERT: You've spent Rs.999.00 on CREDIT Card xx9999 at ZomatoMediaPrivateLimi on 2026-10-19:21:10:05.Avl bal - Rs.99999.99, curr o/s - Rs.9999.99.Not you? Call 99999999.",
+         "expect": {"amount": "999.00", "merchant": "ZomatoMediaPrivateLimi", "balance": "99999.99", "outstanding": "9999.99"}},
+        {"sms": "Alert!You've spent Rs.9999 On HDFC Bank CREDIT Card xx9999 at SOME STORE In: SOMECITY Date: 2026-10-19:12:00:00.Not you? Call 99999999",
+         "expect": {"amount": "9999", "merchant": "SOME STORE", "date": "2026-10-19"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.spent-amount-first", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "{AMT} spent (?:without OTP/PIN\\.? ?)?on HDFC Bank (?:CREDIT |DEBIT )?Card {X}(?<last4>\\d{4}) at (?<merchant>.+?) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Rs.999 spent on HDFC Bank Card x9999 at Swiggy on 2026-10-19:20:01:12.Not U? To Block & Reissue Call 99999999/SMS BLOCK CC 9999 to 9999999999",
+         "expect": {"direction": "debit", "amount": "999", "last4": "9999", "merchant": "Swiggy"}},
+        {"sms": "Alert!Rs.999 spent without OTP/PIN.On HDFC Bank CREDIT Card xx9999 At NETFLIX On 2026-10-05:03:10:44.Not you? Call 99999999",
+         "expect": {"amount": "999", "last4": "9999", "merchant": "NETFLIX", "date": "2026-10-05"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.upi", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "(?:Txn|Used) {AMT} On HDFC ?Bank Card {X}(?<last4>\\d{4}) At (?<merchant>\\S+) by UPI \\S+ On (?<date>{DATE})",
+      "examples": [
+        {"sms": "Txn Rs.99.99 On HDFC Bank Card 9999 At q999999999@ybl by UPI 999999999999 On 19-10 Not You? Call 99999999/SMS BLOCK CC 9999 to 9999999999",
+         "expect": {"amount": "99.99", "last4": "9999", "merchant": "q999999999@ybl"}},
+        {"sms": "Used Rs99.00 On HDFCBank Card 9999 At somecafe@ybl by UPI 999999999999 On 19-10 Not You? Call 99999999/SMS BLOCK CC 9999 to 9999999999",
+         "expect": {"amount": "99.00", "merchant": "somecafe@ybl"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.reversal", "issuer": "HDFC", "kind": "reversal", "direction": "credit", "account": "card",
+      "pattern": "Transaction Reversed! ?On HDFC Bank (?:CREDIT |DEBIT )?Card {X}(?<last4>\\d{4}) Amt: ?{AMT} By (?<merchant>.+?) On (?<date>{DATE})",
+      "examples": [
+        {"sms": "Transaction Reversed!On HDFC Bank CREDIT Card xx9999 Amt: Rs.999.99 By UBER INDIA SYSTE PVT LTD On 2026-10-12:11:02:33",
+         "expect": {"kind": "reversal", "direction": "credit", "amount": "999.99", "last4": "9999", "merchant": "UBER INDIA SYSTE PVT LTD"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.autopay", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card", "confirmation": true,
+      "pattern": "AutoPay \\(E-mandate\\) Success(?:ful)?! For (?<merchant>.+?) (?:Current )?Txn Amt: ?{AMT} (?:Dt|Date): ?(?<date>{DATE}) Via: ?(?:E-mandate on )?HDFC Bank (?:CC|Credit Card) {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "AutoPay (E-mandate) Success! For NETFLIX Txn Amt:INR999.00 Dt:05/10/2026 Via:HDFC Bank CC 9999 SI Hub ID: X9XXXXXXXX TnC",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "NETFLIX", "confirmation": "true", "date": "2026-10-05"}},
+        {"sms": "AutoPay (E-mandate) Successful! For Some Service Limited Current Txn Amt: INR9999.00 Date:05/10/2026 Via: E-mandate on HDFC Bank Credit Card xx9999 SI Hub ID: X9XXXXXXXX Manage: example.in",
+         "expect": {"amount": "9999.00", "merchant": "Some Service Limited", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.payment-received", "issuer": "HDFC", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "PAYMENT OF {AMT} RECEIVED TOWARDS YOUR CREDIT CARD ENDING (?:WITH )?(?<last4>\\d{4})(?: THROUGH [A-Z ]+?)? ON (?<date>{DATE})",
+      "examples": [
+        {"sms": "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 99999.00 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 9999 ON 21-10-2026.YOUR AVAILABLE LIMIT IS RS. 999999.99",
+         "expect": {"kind": "bill-payment", "direction": "credit", "amount": "99999.00", "last4": "9999", "balance": "999999.99", "balanceKind": "limit"}},
+        {"sms": "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 9999.00 RECEIVED TOWARDS YOUR CREDIT CARD ENDING 9999 THROUGH NEFT or RTGS ON 21-10-2026.YOUR AVAILABLE LIMIT IS RS. 99999.99",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.payment-credited", "issuer": "HDFC", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "Payment of {AMT} was credited to your (?:Credit )?Card ending {X}(?<last4>\\d{4}) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Dear HDFC Bank Infinia Cardmember, Payment of Rs 99999 was credited to your Credit Card ending 9999 on 14/OCT/2026.",
+         "expect": {"kind": "bill-payment", "amount": "99999", "last4": "9999", "date": "2026-10-14"}},
+        {"sms": "HDFC Bank Cardmember, Payment of Rs 9999 was credited to your card ending 9999 on 14/JUL/2026.",
+         "expect": {"kind": "bill-payment", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.statement", "issuer": "HDFC", "kind": "statement", "account": "card",
+      "pattern": "HDFC Bank Credit Card {X}(?<last4>\\d{4}) Statement:? Total due(?: amt)?:? {CUR}(?<total>{NUM}),? Min\\.? ?due(?: amt)?:? {CUR}(?<min>{NUM}),? (?:Pay|Due) by:? ?(?<due>{DATE})",
+      "examples": [
+        {"sms": "HDFC Bank Credit Card XX9999 Statement: Total due: Rs.99999.99 Min.due: Rs.9999.00 Pay by 05-11-2026",
+         "expect": {"kind": "statement", "last4": "9999", "total": "99999.99", "min": "9999.00", "due": "2026-11-05"}},
+        {"sms": "HDFC Bank Credit Card XX9999 Statement: Total due amt: Rs.99999.99 Min due amt: Rs.9999.00 Due by:05-11-2026. View statement here:https://example.in/x",
+         "expect": {"kind": "statement", "total": "99999.99", "min": "9999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.money-received", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account", "merchant": "IMPS",
+      "pattern": "Money Received - {AMT} in your HDFC Bank A/c {X}(?<last4>\\d{4}) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Money Received - INR 9,999.00 in your HDFC Bank A/c XX9999 on 27-10-26 by A/c linked to mobile no XX9999 (IMPS Ref No. 999999999999) Avl bal: INR 9,99,999.99",
+         "expect": {"direction": "credit", "amount": "9999.00", "account": "account", "last4": "9999", "balance": "999999.99", "balanceKind": "available", "date": "2026-10-27"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.credit-alert", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "Credit Alert! {AMT} credited to HDFC Bank A/c {X}(?<last4>\\d{4}) on (?<date>{DATE})(?: from (?:VPA )?(?<merchant>\\S+))?",
+      "examples": [
+        {"sms": "Credit Alert! Rs.9999.00 credited to HDFC Bank A/c XX9999 on 27-10-26 from VPA someone@okaxis (UPI 999999999999)",
+         "expect": {"direction": "credit", "amount": "9999.00", "last4": "9999", "merchant": "someone@okaxis", "date": "2026-10-27"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.received", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "Received! {AMT} in HDFC Bank A/c {X}(?<last4>\\d{4}) On (?<date>{DATE}) For (?<merchant>.+?) Avl bal",
+      "examples": [
+        {"sms": "Received! INR 9,999.00 in HDFC Bank A/c xx9999 On 23-10-26 For IMPS -A PERSON- 999999999999 Avl bal INR 9,99,999.99",
+         "expect": {"direction": "credit", "amount": "9999.00", "last4": "9999", "merchant": "IMPS -A PERSON- 999999999999", "balance": "999999.99"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.deposited", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "{AMT} deposited in HDFC Bank A/c {X}(?<last4>\\d{4}) on (?<date>{DATE})(?: for (?<merchant>.+?)(?:\\.? ?Avl bal|$))?",
+      "examples": [
+        {"sms": "Update! INR 99,999.00 deposited in HDFC Bank A/c XX9999 on 12-OCT-26 for NEFT Cr-ICIC0009999-SOME COMPANY-ICICN99999999999.Avl bal INR 9,99,999.99. Cheque deposits in A/C are subject to clearing",
+         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999", "merchant": "NEFT Cr-ICIC0009999-SOME COMPANY-ICICN99999999999", "balance": "999999.99", "date": "2026-10-12"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.debited", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "{AMT} debited from HDFC Bank (?:A/c )?{X}(?<last4>\\d{4}) on (?<date>{DATE})(?:\\.? Info:? ?(?<merchant>.+?)\\.? Avl bal)?",
+      "examples": [
+        {"sms": "UPDATE: INR 9,999.00 debited from HDFC Bank XX9999 on 05-OCT-26. Info: ACH D- PPFAS 9999999 CAMS-999999. Avl bal:INR 9,99,999.99",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "ACH D- PPFAS 9999999 CAMS-999999", "balance": "999999.99", "date": "2026-10-05"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.sent", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "Sent {AMT} From HDFC Bank A/C {X}(?<last4>\\d{4}) To (?<merchant>.+?) On (?<date>{DATE})",
+      "examples": [
+        {"sms": "Sent Rs.999.00 From HDFC Bank A/C *9999 To A SHOP On 19/10/26 Ref 999999999999 Not You? Call 99999999/SMS BLOCK UPI to 9999999999",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "A SHOP", "date": "2026-10-19"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.cheque-paid", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account", "merchant": "Cheque",
+      "pattern": "Received Chq ?# ?\\d+ of {AMT} for payment on (?<date>{DATE})\\. Paid from your HDFC Bank A/c {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Received Chq# 999999 of INR 9,999.00 for payment on 12-AUG-26. Paid from your HDFC Bank A/c XX9999. Avl Bal INR 9,99,999.99. Not you? Call 99999999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "Cheque", "balance": "999999.99"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.payment-alert", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "{AMT} deducted from HDFC Bank A/C No {X}(?<last4>\\d{2,6}) towards (?<merchant>.+?) UMRN",
+      "examples": [
+        {"sms": "PAYMENT ALERT! INR 9999.00 deducted from HDFC Bank A/C No 9999 towards PPFAS MUTUAL FUND UMRN: HDFC9999999999999999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "PPFAS MUTUAL FUND"}}
+      ]
+    },
+    {
+      "id": "hdfc.wallet.payzapp", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "wallet", "label": "PayZapp",
+      "pattern": "{AMT} Deducted From PayZapp Wallet On (?<date>{DATE})",
+      "examples": [
+        {"sms": "Rs.99.00 Deducted From PayZapp Wallet On 31-05-26 10:15:30 Bal: Rs.999.99 Not you? Report: https://example.in/x or SMS BLOCKPZW to 9999999999",
+         "expect": {"direction": "debit", "amount": "99.00", "account": "wallet", "label": "PayZapp", "balance": "999.99", "balanceKind": "available"}}
+      ]
+    },
+    {
+      "id": "hdfc.wallet.payzapp-credited", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "wallet", "label": "PayZapp", "merchant": "Top-up",
+      "pattern": "{AMT} credited to your PayZapp Wallet On (?<date>{DATE})",
+      "examples": [
+        {"sms": "Rs.999.00 credited to your PayZapp Wallet On 31-05-26 10:15:30 Bal:Rs.999.99 Not you? Report:https://example.in/x -HDFC Bank",
+         "expect": {"direction": "credit", "amount": "999.00", "label": "PayZapp", "balance": "999.99"}}
+      ]
+    },
+    {
+      "id": "hdfc.fastag.toll-paid-at", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "wallet", "label": "FASTag",
+      "pattern": "Toll Paid {AMT} At: ?(?<merchant>.*?) On: ?(?<date>{DATE}) .*?NETC FASTag Bal: {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Toll Paid Rs. 99 At: Some Plaza On: 20-10-2026 09:30:00 Vehicle No: XX99XX9999 Via HDFC Bank NETC FASTag Bal: Rs 999 Reload via MyCards: example.in",
+         "expect": {"direction": "debit", "amount": "99", "label": "FASTag", "merchant": "Some Plaza", "balance": "999", "date": "2026-10-20"}}
+      ]
+    },
+    {
+      "id": "hdfc.fastag.toll-alert", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "wallet", "label": "FASTag",
+      "pattern": "Paid {AMT} toll for \\S+ at (?<merchant>.+?) on (?<date>{DATE})\\. HDFC Bank NETC FASTag balance: {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Alert! Paid Rs.99.00 toll for XX99XX9999 at SOME TOLL PLAZA on 20-10-26 09:30:00. HDFC Bank NETC FASTag balance: Rs.999.00. Not you? Visit: https://example.in/x",
+         "expect": {"direction": "debit", "amount": "99.00", "label": "FASTag", "merchant": "SOME TOLL PLAZA", "balance": "999.00"}}
+      ]
+    },
+    {
+      "id": "hdfc.fastag.toll-paid", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "wallet", "label": "FASTag",
+      "pattern": "Toll Paid! {AMT} for \\S+ At (?<merchant>.+?) On (?<date>{DATE}) Wallet Bal: {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Toll Paid! Rs.99 for XX99XX9999 At Some Plaza On 2026-10-20 09:30:00 Wallet Bal: Rs.999 Not you? Visit https://example.in/x HDFC Bank",
+         "expect": {"direction": "debit", "amount": "99", "label": "FASTag", "merchant": "Some Plaza", "balance": "999", "date": "2026-10-20"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.spent-upi", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "{AMT} spent from HDFC Bank Credit Card no {X}(?<last4>\\d{2,4}) on (?<date>{DATE}) to (?:VPA )?(?<merchant>\\S+)",
+      "examples": [
+        {"sms": "Rs 999.00 spent from HDFC Bank Credit Card no ****9999 on 19-10-26 to VPA q999999999@ybl (UPI Ref No. 999999999999). Not you? Call on 99999999 to report",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "q999999999@ybl", "date": "2026-10-19"}},
+        {"sms": "Rs 99.99 spent from HDFC Bank Credit Card no ****99 on 19-10-26 to VPA someone@paytm (UPI Ref No. 999999999999). Not you? Call on 99999999999 to report",
+         "expect": {"last4": "99", "merchant": "someone@paytm"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.upi-reversed", "issuer": "HDFC", "kind": "reversal", "direction": "credit", "account": "card", "merchant": "UPI",
+      "pattern": "UPI transaction of {AMT} has been reversed in your HDFC Bank Credit Card",
+      "examples": [
+        {"sms": "Your UPI transaction of Rs 999.00 has been reversed in your HDFC Bank Credit Card due to technical problem (UPI Ref no. 999999999999)",
+         "expect": {"kind": "reversal", "amount": "999.00"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.refund", "issuer": "HDFC", "kind": "reversal", "direction": "credit", "account": "card",
+      "pattern": "{AMT} refunded by (?<merchant>.+?) on (?<date>{DATE}) & adjusted against HDFC Bank Credit Card {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Alert! Rs. 999.00 refunded by SOME SHOP CITY IN on 12/SEP/2026 & adjusted against HDFC Bank Credit Card 9999 View updated balance here: https://example.in",
+         "expect": {"kind": "reversal", "amount": "999.00", "merchant": "SOME SHOP CITY IN", "last4": "9999", "date": "2026-09-12"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.online-payment", "issuer": "HDFC", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "Payment of {AMT} vide Ref# ?\\S+ was credited to your card ending (?<last4>\\d{4}) On (?<date>{DATE})",
+      "examples": [
+        {"sms": "HDFC Bank Cardmember, Online Payment of Rs.9999.00 vide Ref# 9999999T999 was credited to your card ending 9999 On 14/FEB/2026_value Date 14/FEB/2026",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.statement-despatched", "issuer": "HDFC", "kind": "statement", "account": "card",
+      "pattern": "Statement for HDFC Bank Credit Card {X}(?<last4>\\d{4})\\.? ?Due date (?<due>{DATE})\\.? ?Total Due {CUR}(?<total>{NUM})\\.? ?Min Due {CUR}(?<min>{NUM})",
+      "examples": [
+        {"sms": "Despatched! Statement for HDFC Bank Credit Card 9999.Due date 05/NOV/2026.Total Due Rs.99999.99.Min Due Rs. 9999.00.Statement Copy: example.in",
+         "expect": {"kind": "statement", "last4": "9999", "total": "99999.99", "min": "9999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.amount-spent", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "Amount Spent: {AMT} with HDFC Bank Credit Card {X}(?<last4>\\d{4}) at (?<merchant>.+?) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Amount Spent: Rs.999.00 with HDFC Bank Credit Card 9999 at NETFLIX on 2026-10-05:03:10:44 This transaction was completed without any additional authentication factor",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "NETFLIX"}}
+      ]
+    },
+    {
+      "id": "hdfc.card.merchant-credit", "issuer": "HDFC", "kind": "reversal", "direction": "credit", "account": "card",
+      "pattern": "{AMT} has been credited on your credit card ending {X}(?<last4>\\d{4}) from (?<merchant>.+?) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "HDFC Bank Cardmember, Rs 999.00 has been credited on your credit card ending 9999 from SOME MERCHANT NEW DELHI IND on 12/NOV/2025. Ask Eva for details, example.in",
+         "expect": {"kind": "reversal", "direction": "credit", "amount": "999.00", "last4": "9999", "merchant": "SOME MERCHANT NEW DELHI IND"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.bill-paid", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true,
+      "pattern": "Bill Paid[!:] (?<merchant>.+?) Bill \\S+ of {AMT} paid on (?<date>{DATE}) from HDFC Bank Account {X}(?<last4>\\d{2,6})",
+      "examples": [
+        {"sms": "Bill Paid: SOMEMF Bill XXXXXXXX-9999999 of Rs. 9999.00 paid on 12-Aug-26 from HDFC Bank Account xx9999 via SmartPay. Ref:XXXX9999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "SOMEMF", "confirmation": "true", "date": "2026-08-12"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.credited-upi", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "HDFC Bank: {AMT} credited to a/c {X}(?<last4>\\d{4}) on (?<date>{DATE}) by a/c linked to (?:VPA )?(?<merchant>\\S+)",
+      "examples": [
+        {"sms": "HDFC Bank: Rs. 999.00 credited to a/c XXXXXX9999 on 19-10-26 by a/c linked to VPA someone@oksbi (UPI Ref No 999999999999).",
+         "expect": {"direction": "credit", "amount": "999.00", "last4": "9999", "merchant": "someone@oksbi"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.credited-with", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "Your A/c {X}(?<last4>\\d{4}) credited with {AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "UPDATE: Your A/c XX9999 credited with INR 9,999.00 on 19-10-26 by A/c linked to mobile no XX9999 (IMPS Ref No. 999999999999) Available bal: INR 9,99,999.99",
+         "expect": {"direction": "credit", "amount": "9999.00", "last4": "9999", "balance": "999999.99"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.amt-deducted", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "Am(?:oun)?t Deducted! {AMT} from your HDFC Bank A/c {X}(?<last4>\\d{4}) for (?<merchant>NEFT|RTGS|IMPS|Money Transfer)",
+      "examples": [
+        {"sms": "Amt Deducted! Rs.99999.00 from your HDFC Bank A/c XX9999 for NEFT transaction via HDFC Bank Online Banking Not you?Call 99999999/SMS BLOCK OB to 9999999999",
+         "expect": {"direction": "debit", "amount": "99999.00", "last4": "9999", "merchant": "NEFT"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.netbanking-paid", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "(?:Payment Successful!|Thanks for paying) {AMT} from A/c {X}(?<last4>\\d{4}) to (?<merchant>.+?) via HDFC Bank NetBanking",
+      "examples": [
+        {"sms": "Payment Successful! Rs. 9999.00 from A/c XX9999 to SOME MUTUAL FUND via HDFC Bank NetBanking. Not you?Call 99999999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "SOME MUTUAL FUND"}},
+        {"sms": "Thanks for paying Rs.9999.00 from A/c XXXX9999 to SOME BILLER via HDFC Bank NetBanking. Call 99999999 if txn not done by you.",
+         "expect": {"amount": "9999.00", "merchant": "SOME BILLER"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.rtgs-initiated", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true, "merchant": "RTGS",
+      "pattern": "RTGS transaction initiated: Of {AMT} from your HDFC Bank A/c {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "RTGS transaction initiated: Of Rs.999999.00 from your HDFC Bank A/c XX9999 using Online Banking. Not you?Call 99999999/SMS BLOCK OB to 9999999999",
+         "expect": {"direction": "debit", "amount": "999999.00", "last4": "9999", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.cheque-cleared", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account", "merchant": "Cheque",
+      "pattern": "Cheque no\\. ?\\d+ for (?:Rs\\.? )?{AMT} cleared from HDFC Bank A/c {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Debit Alert: Cheque no. 999999 for Rs. INR 9999.00 cleared from HDFC Bank A/c XX9999. Bal: INR 99999.99. Not you? Call 99999999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "balance": "99999.99"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.umrn-debited", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "{AMT} debited to HDFC Bank A/C No {X}(?<last4>\\d{2,6}) towards (?<merchant>.+?) with UMRN",
+      "examples": [
+        {"sms": "INR 9999.00 debited to HDFC Bank A/C No XXXXXXXXXX9999 towards SOME FUND / 999999 with UMRN HDFC9999999999",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "SOME FUND / 999999"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.smartpay", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account",
+      "pattern": "Auto Payment of {AMT} towards (?<merchant>.+?) for .*? is debited from Account ending {X}(?<last4>\\d{2,6})",
+      "examples": [
+        {"sms": "BILL AMOUNT DEBITED! Auto Payment of Rs. 9999.00 towards Some Fund for XXXXXX-9999 is debited from Account ending XXXXXXXXXX9999 under HDFC Bank SmartPay Service.",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "Some Fund"}}
+      ]
+    },
+    {
+      "id": "hdfc.acct.ppf-transfer", "issuer": "HDFC", "kind": "txn", "direction": "debit", "account": "account", "merchant": "PPF/SSY",
+      "pattern": "{AMT} transferred to your PPF/SSY A/c",
+      "examples": [
+        {"sms": "Alert! Rs. 99999.00 transferred to your PPF/SSY A/c No. XX9999 via HDFC Bank Online Banking. Not you?Call 99999999",
+         "expect": {"direction": "debit", "amount": "99999.00", "merchant": "PPF/SSY"}}
+      ]
+    },
+    {
+      "id": "hdfc.fastag.added", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "wallet", "label": "FASTag", "merchant": "Recharge",
+      "pattern": "Added to HDFC Bank NETC FASTag wallet \\S+: {AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Added to HDFC Bank NETC FASTag wallet 9999999: Rs.999.00 on 19/10/2026 10:15:30 AM Txn ID: 9999.Give missed call on 9999999999 for wallet bal.",
+         "expect": {"direction": "credit", "amount": "999.00", "label": "FASTag", "date": "2026-10-19"}}
+      ]
+    },
+    {
+      "id": "hdfc.fastag.credited", "issuer": "HDFC", "kind": "txn", "direction": "credit", "account": "wallet", "label": "FASTag", "merchant": "Recharge",
+      "pattern": "{AMT} credited to HDFC Bank NETC FASTag",
+      "examples": [
+        {"sms": "Alert! Rs.999.00 credited to HDFC Bank NETC FASTag 9999999 on 19/10/2026 10:15:30 PM. For smoother travels, enable Auto-Recharge: example.in",
+         "expect": {"direction": "credit", "amount": "999.00"}}
+      ]
+    },
+    {
+      "id": "iob.sb", "issuer": "IOB", "kind": "txn", "account": "account",
+      "pattern": "{AMT} (?<dir>Debited|Credited) (?:to|from) SB-{X}(?<last4>\\d{2,6}) AcBal: ?(?<bal>{NUM}) CLRBal: ?{NUM} (?:[\\[<](?:To: )?(?<merchant>[^\\]>]*)[\\]>])?.*? on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Rs.999.00 Debited to SB-xxx9999 AcBal:99999.99 CLRBal: 9999.99 [UPI/999999999999 ] SOME BRANCH on 26-10-2026 14:30:05.IOB.",
+         "expect": {"direction": "debit", "amount": "999.00", "account": "account", "last4": "9999", "merchant": "UPI/999999999999", "balance": "99999.99", "date": "2026-10-26"}},
+        {"sms": "Rs.99999.00 Credited to SB-xxx9999 AcBal:999999.99 CLRBal: -9999.99 [Sweep Trf ] SOME BRANCH on 26-10-2026 09:00:00.IOB.",
+         "expect": {"direction": "credit", "merchant": "Sweep Trf", "balance": "999999.99"}}
+      ]
+    },
+    {
+      "id": "iob.ac.debited-by", "issuer": "IOB", "kind": "txn", "account": "account", "confirmation": true,
+      "pattern": "Your a/c no\\. {X}(?<last4>\\d{2,6}) is (?<dir>debited|credited) (?:by|with|for) {AMT}",
+      "examples": [
+        {"sms": "Your a/c no. XXXXXXXXXX9999 is debited by Rs.999.00 (UPI Ref no 999999999999) - IOB Bank",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "iob.ac.payee", "issuer": "IOB", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true,
+      "pattern": "Your a/c {X}(?<last4>\\d{2,6}) debited for payee (?<merchant>.+?) for {AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Your a/c XXXXXXXXXX9999 debited for payee CRED for Rs. 9999.00 on 26-10-2026, ref 999999999999.If not you, report to your bank immediately-IOB.",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "CRED", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "iob.netbanking", "issuer": "IOB", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true, "merchant": "Net banking",
+      "pattern": "You have done a (?:Transaction|Tax/Bill payment) (?:from|through) (?:your )?IOB internet banking (?:to .+? )?on (?<date>{DATE}) for {AMT} from A/c no ?: ?\\d*x+(?<last4>\\d{2,6})",
+      "examples": [
+        {"sms": "You have done a Transaction through IOB internet banking to Other Bank Account on 26/10/2026 for Rs.9999.00 from A/c no :99xxxxxxxx9999.If NOT done By You contact Helpdesk",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "Net banking"}}
+      ]
+    },
+    {
+      "id": "icici.card.spent", "issuer": "ICICI", "kind": "txn", "direction": "debit", "account": "card", "balanceKind": "limit",
+      "pattern": "{AMT} spent (?:using|on) ICICI Bank Card {X}(?<last4>\\d{4}) on (?<date>{DATE}) (?:on|at) (?<merchant>.+?)\\. Avl (?:Limit|Lmt):? {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "INR 9,999.00 spent using ICICI Bank Card XX9999 on 25-Oct-26 on AMAZON PAY IN E. Avl Limit: INR 9,99,999.99. If not you, call 9999 999 9999/SMS BLOCK 9999 to 9999999999.",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "AMAZON PAY IN E", "balance": "999999.99", "balanceKind": "limit", "date": "2026-10-25"}},
+        {"sms": "Rs 99,999.00 spent on ICICI Bank Card XX9999 on 09-Oct-26 at AMAZON PAY IN E. Avl Lmt: Rs 9,99,999.99. To dispute, call 99999999999/SMS BLOCK 9999 to 9999999999. To convert this txn to EMI give a missed call",
+         "expect": {"amount": "99999.00", "merchant": "AMAZON PAY IN E"}}
+      ]
+    },
+    {
+      "id": "icici.card.si-processed", "issuer": "ICICI", "kind": "txn", "direction": "debit", "account": "card", "confirmation": true,
+      "pattern": "processed (?:the )?payment of {AMT} (?:to Merchant|for) (?<merchant>.+?),? as per (?:the )?Standing Instruction \\S+,? on (?<date>{DATE}) for (?:your )?ICICI Bank Credit Card {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "We have successfully processed payment of INR 999.00 to Merchant Amazon, as per Standing Instruction X9XXXXXXXX on 19/10/2026 for ICICI Bank Credit Card 9999. To manage your Standing Instructions, visit the bank website",
+         "expect": {"kind": "txn", "direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "Amazon", "confirmation": "true"}},
+        {"sms": "Dear Customer, we have successfully processed the payment of INR 999.00 for Amazon, as per the Standing Instruction X9XXXXXXXX, on 19/10/2026 for your ICICI Bank Credit Card 9999. To manage your Standing Instructions, visit the bank website",
+         "expect": {"amount": "999.00", "merchant": "Amazon", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "icici.card.payment", "issuer": "ICICI", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "Payment of {AMT} has been received (?:towards|on) your ICICI Bank Credit Card (?:Account )?\\d*{X}(?<last4>\\d{4})(?:.*? on (?<date>{DATE}))?",
+      "examples": [
+        {"sms": "Dear Customer, Payment of INR 99,999.00 has been received towards your ICICI Bank Credit Card XX9999 on 12-MAR-26 through NEFT. Thank you.",
+         "expect": {"kind": "bill-payment", "amount": "99999.00", "last4": "9999", "date": "2026-03-12"}},
+        {"sms": "Payment of Rs 9,999.00 has been received on your ICICI Bank Credit Card XX9999 through Bharat Bill Payment System on 12-MAY-26.",
+         "expect": {"kind": "bill-payment", "amount": "9999.00"}}
+      ]
+    },
+    {
+      "id": "icici.card.statement", "issuer": "ICICI", "kind": "statement", "account": "card",
+      "pattern": "ICICI Bank Credit Card {X}(?<last4>\\d{4}) (?:Statement is sent|has been sent).*?Total (?:amount )?of {CUR}(?<total>{NUM}) or minimum (?:amount )?of {CUR}(?<min>{NUM}) is due by (?<due>{DATE})",
+      "examples": [
+        {"sms": "ICICI Bank Credit Card XX9999 Statement is sent to someone@example.com. Total of Rs 99,999.99 or minimum of Rs 9,999.00 is due by 05-NOV-26.",
+         "expect": {"kind": "statement", "last4": "9999", "total": "99999.99", "min": "9999.00", "due": "2026-11-05"}},
+        {"sms": "Dear Customer, statement for ICICI Bank Credit Card XX9999 has been sent to someone@example.com. Total amount of Rs 9,999.99 or Minimum amount of Rs 999.00 is due by 05-NOV-26.",
+         "expect": {"kind": "statement", "total": "9999.99", "min": "999.00"}}
+      ]
+    },
+    {
+      "id": "icici.acct.credit-initiated", "issuer": "ICICI", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "Credit of {AMT} (?:\\(Rupees[^)]*\\) )?has been initiated in your Acc {X}(?<last4>\\d{2,6})(?:.*? on behalf of (?<merchant>.+?)(?:\\.|$))?",
+      "examples": [
+        {"sms": "Credit of Rs 99,999.00 (Rupees Some Amount only) has been initiated in your Acc XXXXXXXXXXX9999 with Payment Reference No. 999999 on behalf of SOME COMPANY.",
+         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999", "merchant": "SOME COMPANY"}}
+      ]
+    },
+    {
+      "id": "icici.acct.payment-initiated", "issuer": "ICICI", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "initiated a payment of {AMT} (?:\\(Rupees[^)]*\\) )?in your Account {X}(?<last4>\\d{2,6})",
+      "examples": [
+        {"sms": "Dear Sir / Madam,We have initiated a payment of Rs 99999.00 (Rupees Some Amount only) in your Account XXXXXXXXXXX9999 through Payment Reference Number 999999",
+         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "sbi.card.spent", "issuer": "SBI", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "{AMT} spent on your SBI Credit Card ending {X}(?<last4>\\d{4}) at (?<merchant>.+?) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Rs.9,999.00 spent on your SBI Credit Card ending 9999 at AUTO FUEL AND SERVICES on 19/10/26. Trxn. not done by you? Report at https://sbicard.com/Dispute",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "AUTO FUEL AND SERVICES", "date": "2026-10-19"}}
+      ]
+    },
+    {
+      "id": "sbi.card.payment", "issuer": "SBI", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "(?:we have )?received (?:the )?payment (?:via \\S+ )?of {AMT}(?: via \\S+)?(?: on (?<date>{DATE}))?",
+      "examples": [
+        {"sms": "Dear SBI Cardholder, we have received the payment via NEFT of Rs.9,999.00 on 21-10-2026 at 10:15:30.Your available Credit Limit is Rs.99,999.99.",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "balance": "99999.99", "balanceKind": "limit", "date": "2026-10-21"}},
+        {"sms": "We have received payment of Rs.9,999.00 via BBPS & the same has been credited to your SBI Credit Card. Your available limit is Rs.99,999.99.",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "balance": "99999.99"}}
+      ]
+    },
+    {
+      "id": "sbi.card.statement", "issuer": "SBI", "kind": "statement", "account": "card",
+      "pattern": "statement of SBI Credit Card ending {X}(?<last4>\\d{4}) dated \\S+ has been mailed.*?Total Amt Due {CUR}(?<total>{NUM});? Min Amt Due {CUR}(?<min>{NUM});? Payable by (?<due>{DATE})",
+      "examples": [
+        {"sms": "E-statement of SBI Credit Card ending XX9999 dated 12/10/2026 has been mailed. If not received, SMS ENRS to 9999. Total Amt Due Rs 9999; Min Amt Due Rs 999; Payable by 01/11/2026. Click https://sbicard.com/x",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999", "min": "999", "due": "2026-11-01"}}
+      ]
+    },
+    {
+      "id": "sbi.card.refund", "issuer": "SBI", "kind": "reversal", "direction": "credit", "account": "card",
+      "pattern": "Trxn\\. of {AMT} on your SBI Credit Card ending {X}(?<last4>\\d{4}) at (?<merchant>.+?) dated (?<date>{DATE}) has been cancelled and refunded",
+      "examples": [
+        {"sms": "Dear Cardholder, Trxn. of Rs.999.00 on your SBI Credit Card ending 9999 at SOME SHOP dated 12-10-2026 has been cancelled and refunded by the merchant. For further details please call",
+         "expect": {"kind": "reversal", "amount": "999.00", "last4": "9999", "merchant": "SOME SHOP", "date": "2026-10-12"}}
+      ]
+    },
+    {
+      "id": "sbm.acct", "issuer": "SBM", "kind": "txn", "account": "account",
+      "pattern": "Your account {X}(?<last4>\\d{2,6}) is (?<dir>credited|debited) with {AMT} on (?<date>{DATE})\\. Info: ?(?<merchant>.+?)\\. ?The Curr bal is (?<bal>{NUM})",
+      "examples": [
+        {"sms": "Your account XX9999 is debited with INR 9,999.00 on 14-10-2026. Info:IMPS/P2A/999999999/A PERSON.The Curr bal is 9,999.99. If not initiated at your end, call 9999999999 - SBM BANK (INDIA).",
+         "expect": {"direction": "debit", "amount": "9999.00", "last4": "9999", "merchant": "IMPS/P2A/999999999/A PERSON", "balance": "9999.99"}},
+        {"sms": "Your account XX9999 is credited with INR 9.00 on 30-09-2026. Info:9999999:Int.Pd:01-07-2026 to 30-09-2026.The Curr bal is 9.99. SBM BANK (INDIA).",
+         "expect": {"direction": "credit", "amount": "9.00", "balance": "9.99"}}
+      ]
+    },
+    {
+      "id": "sbm.card.paid", "issuer": "SBM", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "You have paid {AMT} at (?<merchant>.+?) on (?<date>{DATE}) (?:on )?your SBM .*?credit card \\d*X+(?<last4>\\d{2,6})",
+      "examples": [
+        {"sms": "You have paid Rs.999.00 at Grab* A-9XXX9XXXX 9999 on 14-10-2026 your SBM Niyo Global credit card 9999XXXXXXXX9999. Available limit ?99999.99. Report this at the bank",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "Grab* A-9XXX9XXXX 9999", "balance": "99999.99", "balanceKind": "limit"}}
+      ]
+    },
+    {
+      "id": "sbm.card.statement", "issuer": "SBM", "kind": "statement", "account": "card",
+      "pattern": "Statement for your SBM .*?credit card \\S*?(?<last4>\\d{4}) has been generated\\. Total amount due {CUR}(?<total>{NUM}) and minimum due {CUR}(?<min>{NUM})\\. Payment due by (?<due>{DATE})",
+      "examples": [
+        {"sms": "Statement for your SBM Niyo Global credit card XXXX9999 has been generated. Total amount due Rs. 9999.99 and minimum due Rs. 999.00. Payment due by 05-11-2026. SBM BANK (INDIA).",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "axis.card.spent", "issuer": "AXIS", "kind": "txn", "direction": "debit", "account": "card", "balanceKind": "limit",
+      "pattern": "Spent Card no\\. {X}(?<last4>\\d{4}) {AMT} (?<date>{DATE}) (?<merchant>.+?) Avl Lmt {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Spent Card no. XX9999 INR 999 26-08-26 19:30:00 BOOKMYSHOW Avl Lmt INR 99999.99 SMS BLOCK 9999 to 9999999999, if not you - Axis Bank",
+         "expect": {"direction": "debit", "amount": "999", "last4": "9999", "merchant": "BOOKMYSHOW", "balance": "99999.99", "balanceKind": "limit", "date": "2026-08-26"}}
+      ]
+    },
+    {
+      "id": "axis.acct.debit-credit", "issuer": "AXIS", "kind": "txn", "account": "account",
+      "pattern": "(?<dir>Debit|Credit) {AMT} A/c no\\. {X}(?<last4>\\d{2,6}) (?<date>{DATE}) (?<merchant>.+?) Bal {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Debit INR 999.00 A/c no. XX999999 26-08-2026 19:30:00 PUR/BOOKMYSHOW Bal INR 9999.99 SMS BLOCKCARD 9999 to +999999999999, if not you-Axis Bank",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "PUR/BOOKMYSHOW", "balance": "9999.99"}}
+      ]
+    },
+    {
+      "id": "axis.acct.debited-from", "issuer": "AXIS", "kind": "txn", "account": "account",
+      "pattern": "{AMT} (?<dir>debited|credited) (?:from|to|in) A/c no\\. {X}(?<last4>\\d{2,6}) on (?<merchant>.+?) (?<date>{DATE})(?: IST)?\\. Avl bal:? {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "INR 999.00 debited from A/c no. XX9999 on BOOKMYSHOW 26-08-26 19:30:00 IST. Avl bal: INR 9999.99. Not you? SMS BLOCKCARD XX9999 to +999999999999 - Axis Bank",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "BOOKMYSHOW", "balance": "9999.99"}}
+      ]
+    },
+    {
+      "id": "axis.card.payment", "issuer": "AXIS", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "payment of {AMT} (?:has been received )?towards your Axis Bank Credit Card {X}(?<last4>\\d{4})(?: has been received)? on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Payment of INR 9999.00 has been received towards your Axis Bank Credit Card XX9999 on 20-08-26 - Axis Bank",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}},
+        {"sms": "Dear Customer, payment of Rs. 9999.00 towards your Axis Bank Credit Card XXXX9999 has been received on 20-AUG-26. Thank You.",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "axis.card.statement", "issuer": "AXIS", "kind": "statement", "account": "card",
+      "pattern": "Statement for your Axis Bank Credit Card {X}(?<last4>\\d{4}) due on (?<due>{DATE}) for {CUR}(?<total>{NUM}) is ready.*?Min amt due is {CUR}(?<min>{NUM})",
+      "examples": [
+        {"sms": "Statement for your Axis Bank Credit Card XX9999 due on 05-11-26 for INR 9999.99 is ready. View details @ axisbank.com/ccpaynow ; Min amt due is INR 999.00.",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "axis.card.statement-generated", "issuer": "AXIS", "kind": "statement", "account": "card",
+      "pattern": "Axis Bank Credit Card {X}(?<last4>\\d{4}) statement of {CUR}(?<total>{NUM}) with due date (?<due>{DATE}) is generated.*?Min Amt(?: Due)?:? (?:is )?{CUR}(?<min>{NUM})",
+      "examples": [
+        {"sms": "Your Axis Bank Credit Card XX9999 statement of INR 9999.99 with due date 05-Nov-26 is generated. Click here example.in to view the transaction details. Min Amt Due: INR 999.00",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "axis.card.due", "issuer": "AXIS", "kind": "statement", "account": "card",
+      "pattern": "Payment of {CUR}(?<total>{NUM}) for Axis Bank Credit Card no\\. {X}(?<last4>\\d{4}) is due on (?<due>{DATE}) with minimum amount due of {CUR}(?<min>{NUM})",
+      "examples": [
+        {"sms": "Payment of INR 9999.99 for Axis Bank Credit Card no. XX9999 is due on 05-11-26 with minimum amount due of INR 999.00. Ignore if paid.",
+         "expect": {"kind": "statement", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "yes.card.spent", "issuer": "YES", "kind": "txn", "direction": "debit", "account": "card", "balanceKind": "limit",
+      "pattern": "{AMT} spent on YES BANK (?:Credit )?Card {X}(?<last4>\\d{4}) (?:@|at )(?<merchant>.+?) (?<date>{DATE})\\.? Avl Lmt {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "INR 999.00 spent on YES BANK Card X9999 @UPI_SOME SHOP 19-10-2026 08:45:10 pm. Avl Lmt INR 99,999.99. SMS BLKCC 9999 to 9999999999 if not you",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "UPI_SOME SHOP", "balance": "99999.99", "balanceKind": "limit", "date": "2026-10-19"}}
+      ]
+    },
+    {
+      "id": "yes.card.payment", "issuer": "YES", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "payment of {AMT} is received towards your YES BANK Credit Card ending {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Dear Cardmember, payment of Rs.9999.00 is received towards your YES BANK Credit Card ending 9999. It will reflect in your Credit Card within 1-2 working days",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "yes.card.statement", "issuer": "YES", "kind": "statement", "account": "card",
+      "pattern": "YES BANK Credit Card {X}(?<last4>\\d{4}) \\S+ statement: Total due {CUR}(?<total>{NUM}) Min due {CUR}(?<min>{NUM}) Due by (?<due>{DATE})",
+      "examples": [
+        {"sms": "YES BANK Credit Card XX9999 OCT-2026 statement: Total due INR 9999.99 Min due INR 999.00 Due by 05-NOV-26. Pay full outstanding including decimal value",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "yes.card.due", "issuer": "YES", "kind": "statement", "account": "card",
+      "pattern": "Payment of Credit Card {X}(?<last4>\\d{4}) is due on (?<due>{DATE})\\. Min due {CUR}(?<min>{NUM})\\. Total Due {CUR}(?<total>{NUM})",
+      "examples": [
+        {"sms": "Payment of Credit Card X9999 is due on 05/11/2026. Min due Rs.999.00. Total Due Rs.9999.99. Pay before last date to avoid charges. Ignore if paid-YES BANK",
+         "expect": {"kind": "statement", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "idfc.card.spent", "issuer": "IDFC", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "{AMT} spent on your IDFC FIRST Bank Credit Card (?:ending )?{X}(?<last4>\\d{4}) at (?<merchant>.+?) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Transaction Successful! INR 999.00 spent on your IDFC FIRST Bank Credit Card ending XX9999 at SOME SHOP on 12 JUN 2026 at 09:30 AM Avbl Limit: INR 99999.99 If not done by you, call 999999999",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "SOME SHOP", "balance": "99999.99", "balanceKind": "limit", "date": "2026-06-12"}}
+      ]
+    },
+    {
+      "id": "idfc.card.payment", "issuer": "IDFC", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "payment of {AMT} towards your .*?Credit Card {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Thank you for payment of INR 9999.00 towards your FIRST Wealth Credit Card XX9999 on 12 Jul 2026. IDFC FIRST Bank",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "idfc.card.payment-received", "issuer": "IDFC", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "Payment Received! {AMT} was received for your IDFC FIRST Bank Credit Card ending {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Payment Received! Rs.9999.00 was received for your IDFC FIRST Bank Credit Card ending XX9999 on 12-07-2026. Now connect with us",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "idfc.card.statement", "issuer": "IDFC", "kind": "statement", "account": "card",
+      "pattern": "Credit Card {X}(?<last4>\\d{4}) (?:is here\\. Due by|bill due by) (?<due>{DATE}) Total Due: {CUR}(?<total>{NUM}) Min Due: {CUR}(?<min>{NUM})",
+      "examples": [
+        {"sms": "The eStatement for your FIRST Wealth Credit Card XX9999 is here. Due by 05-11-2026 Total Due: INR 9999.99 Min Due: INR 999.00 To access eStatement use your date of birth",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}},
+        {"sms": "Your FIRST Wealth Credit Card XX9999 bill due by 5 September, 2026 Total Due: INR 9999.99 Min Due: INR 999.00 Pay: https://example.in/x IDFC FIRST Bank",
+         "expect": {"kind": "statement", "due": "2026-09-05"}}
+      ]
+    },
+    {
+      "id": "dcb.acct.alert", "issuer": "DCB", "kind": "txn", "account": "account",
+      "pattern": "A/c no\\. {X}(?<last4>\\d{2,6}) is (?<dir>debited|credited) by {AMT}(?: on account of (?<merchant>.+?))?\\. Avail Bal is {CUR}(?<bal>{NUM}) on (?<date>{DATE})",
+      "examples": [
+        {"sms": "DCB Bank Alert - A/c no. *9999 is debited by INR 999.00 on account of POS Transaction. Avail Bal is INR 9,999.99 on 30-Sep-2026 09:15:00 PM. View on Mobile Banking",
+         "expect": {"direction": "debit", "amount": "999.00", "last4": "9999", "merchant": "POS Transaction", "balance": "9999.99"}}
+      ]
+    },
+    {
+      "id": "dcb.acct.imps", "issuer": "DCB", "kind": "txn", "account": "account",
+      "pattern": "Your a/c no\\. {X}(?<last4>\\d{2,6}) is (?<dir>credited|debited) by {AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Your a/c no. XXXXXXXX9999 is credited by Rs.9999.00 on 30-09-2026 by a/c linked to mobile xxxxxxx9999 (IMPS Ref no 999999999999) - DCB Bank LTD.",
+         "expect": {"direction": "credit", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "dcb.acct.upi", "issuer": "DCB", "kind": "txn", "account": "account",
+      "pattern": "Your DCB A/c no\\. {X}(?<last4>\\d{2,6}) has been (?<dir>credited|debited) with {AMT} (?:from|to) UPI ID (?<merchant>\\S+?)\\.? UPI",
+      "examples": [
+        {"sms": "Your DCB A/c no. XXXXXX9999 has been credited with INR 999.00 from UPI ID someone@paytm. UPI ref. no. 999999999999. - DCB Bank LTD.",
+         "expect": {"direction": "credit", "amount": "999.00", "last4": "9999", "merchant": "someone@paytm"}}
+      ]
+    },
+    {
+      "id": "amex.card.payment", "issuer": "AMEX", "kind": "bill-payment", "direction": "credit", "account": "card",
+      "pattern": "payment of {AMT} was received on your Amex Card {X}(?<last4>\\d{4,5})",
+      "examples": [
+        {"sms": "Dear Customer, a payment of INR 9999.00 was received on your Amex Card ***99999 12/10/2026. It may take 24-48 hours for your payment to be credited. Thank you.",
+         "expect": {"kind": "bill-payment", "amount": "9999.00", "last4": "9999"}}
+      ]
+    },
+    {
+      "id": "iob.ac.credited", "issuer": "IOB", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "Your A/C[:.]{X}(?<last4>\\d{2,6}) is credited (?:by )?{AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Dear Customer, Your A/C:XXX9999 is credited by Rs. 9999.00 on 19/10/2026 from a/c XXX9999 (IMPS Ref id:999999999999)? IOB",
+         "expect": {"direction": "credit", "amount": "9999.00", "last4": "9999", "date": "2026-10-19"}},
+        {"sms": "Your A/C.XX9999 is credited INR 9999.00 on 19-10-2026 10:15:30 AM by A/C.XXXXXXXX(SOME CLEARING CORP) (IMPS Ref no 999999999999)- IOB Bank",
+         "expect": {"direction": "credit", "amount": "9999.00"}}
+      ]
+    },
+    {
+      "id": "iob.ac.debited-towards", "issuer": "IOB", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true,
+      "pattern": "Your account has been debited towards \\S+ for {AMT} on (?<date>{DATE})",
+      "examples": [
+        {"sms": "Your account has been debited towards XXXX9999 for Rs. 9999.00 on 19/10/2026. If not you, contact tollfree 9999999999. -IOB",
+         "expect": {"direction": "debit", "amount": "9999.00", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "iob.upi-lite", "issuer": "IOB", "kind": "txn", "direction": "debit", "account": "account", "confirmation": true, "merchant": "UPI Lite top-up",
+      "pattern": "UPI LITE top-up on \\S+ for {AMT} is successful",
+      "examples": [
+        {"sms": "Dear Customer, UPI LITE top-up on UPI for Rs.999.00 is successful. Ref No 999999999999 - IOB.",
+         "expect": {"direction": "debit", "amount": "999.00", "confirmation": "true"}}
+      ]
+    },
+    {
+      "id": "icici.card.due", "issuer": "ICICI", "kind": "statement", "account": "card",
+      "pattern": "(?:Pay )?Total (?:Amount )?Due (?:of )?{CUR}(?<total>{NUM}) (?:or|&) Min(?:imum)? (?:Amount )?Due (?:of )?{CUR}(?<min>{NUM}) (?:to be paid )?by (?<due>{DATE}) (?:towards|on) ICICI Bank Credit Card {X}(?<last4>\\d{4})",
+      "examples": [
+        {"sms": "Pay Total Amount Due of Rs 9999.99 or Minimum Amount Due of Rs 999.00 by 05-Nov-26 towards ICICI Bank Credit Card XX9999. Delay/Non-payment is reported to Credit Bureaus. Ignore if paid.",
+         "expect": {"kind": "statement", "last4": "9999", "total": "9999.99", "min": "999.00", "due": "2026-11-05"}},
+        {"sms": "Total Due INR 9999.99 & Min Due INR 999.00 to be paid by 05-Nov-26 on ICICI Bank Credit Card XX9999. Non-payment of Min Due will be reported to credit bureaus",
+         "expect": {"kind": "statement", "total": "9999.99", "due": "2026-11-05"}}
+      ]
+    },
+    {
+      "id": "axis.card.withdrawn", "issuer": "AXIS", "kind": "txn", "direction": "debit", "account": "card",
+      "pattern": "Withdrawn Card no\\. {X}(?<last4>\\d{4}) {AMT} (?<date>{DATE}) (?<merchant>.+?) Avl Cash",
+      "examples": [
+        {"sms": "Withdrawn Card no. XX9999 INR 999 26-08-26 19:30:00 SOME WALLET Avl Cash INR 9999 SMS BLOCK 9999 to 9999999999, if not you - Axis Bank",
+         "expect": {"direction": "debit", "amount": "999", "last4": "9999", "merchant": "SOME WALLET"}}
+      ]
+    },
+    {
+      "id": "axis.acct.credited", "issuer": "AXIS", "kind": "txn", "direction": "credit", "account": "account",
+      "pattern": "{AMT} credited to A/c no\\. {X}(?<last4>\\d{2,6}) on (?<date>{DATE})(?: at [\\d:]+)?(?: IST)?\\.? Info ?- ?(?<merchant>.+?)\\.",
+      "examples": [
+        {"sms": "INR 99999.00 credited to A/c no. XX9999 on 26-08-26 at 10:15:30 IST. Info - NEFT/XXXX999/SOME NAME. Chk Bal example.in - Axis Bank",
+         "expect": {"direction": "credit", "amount": "99999.00", "last4": "9999", "merchant": "NEFT/XXXX999/SOME NAME"}}
+      ]
+    },
+    {
+      "id": "paytm.fastag.toll", "issuer": "PAYTM", "kind": "txn", "direction": "debit", "account": "wallet", "label": "FASTag",
+      "pattern": "Paid {AMT} (?:toll for|for parking of) \\S+ at (?<merchant>.+?)\\. TxnId: \\S+ Bal: (?<bal>{NUM})",
+      "examples": [
+        {"sms": "Paid Rs.99 toll for XX99XX9999 at Some Toll Plaza. TxnId: 999999999999. Bal: 999.99. Details https://example.in/x :PPBL",
+         "expect": {"direction": "debit", "amount": "99", "label": "FASTag", "merchant": "Some Toll Plaza", "balance": "999.99"}}
+      ]
+    },
+    {
+      "id": "swiggy.money.debited", "issuer": "SWIGGY", "kind": "txn", "direction": "debit", "account": "wallet", "label": "Money",
+      "pattern": "{AMT} (?:has been )?debited from your Swiggy Money",
+      "examples": [
+        {"sms": "Rs. 99.99 debited from your Swiggy Money. View balance or get support at https://www.swiggy.com/my-account/swiggy-money",
+         "expect": {"direction": "debit", "amount": "99.99", "account": "wallet", "label": "Money"}},
+        {"sms": "₹99.99 has been debited from your Swiggy money.", "expect": {"amount": "99.99"}}
+      ]
+    },
+    {
+      "id": "swiggy.money.credited", "issuer": "SWIGGY", "kind": "txn", "direction": "credit", "account": "wallet", "label": "Money", "merchant": "Gift card",
+      "pattern": "Swiggy Money is credited with a Gift card of {AMT}.*?Total balance is {CUR}(?<bal>{NUM})",
+      "examples": [
+        {"sms": "Your Swiggy Money is credited with a Gift card of ₹999.99 for Swiggy Money Voucher. Total balance is ₹999.99.",
+         "expect": {"direction": "credit", "amount": "999.99", "balance": "999.99", "merchant": "Gift card"}},
+        {"sms": "Your Swiggy Money is credited with a Gift card of ?999.99 for Money voucher. Total balance is ?999.99.", "expect": {"amount": "999.99", "balance": "999.99"}}
+      ]
+    }
+  ],
+  "noise": [
+    {"id": "otp", "pattern": "\\bOTP\\b|one[- ]time password|verification code|\\bpasscode\\b", "examples": ["OTP is 999999 for txn of INR 999.00 at SOME SHOP on HDFC Bank card ending 9999. Valid till 10:15. Do not share OTP for security reasons"]},
+    {"id": "future-debit", "pattern": "will (?:be )?(?:auto-?)?(?:debited|deducted|charged|debit)|to be debited|is due (?:by|on)|due for (?:renewal|payment)|scheduled (?:for|on|a transaction)|is overdue", "examples": ["Payment of INR 999.00 towards Merchant Amazon to be debited from ICICI Bank Credit Card 9999, as per Standing Instruction X9XXXXXXXX, is due by 19/10/2026."]},
+    {"id": "collect-request", "pattern": "requested money|requesting payment|collect request|approve (?:your|the) .{0,40}request", "examples": ["A Fund has requested money on Paytm. On approving, Rs.9999 will be debited from your account. http://example.in/x :PPBL"]},
+    {"id": "statement-ready", "pattern": "statement (?:of your .{0,40})?(?:is|has been) (?:available|generated|sent|mailed|ready)|e-?statement|mini statement", "examples": ["Dear customer, the statement of your DCB Bank account is available in 'My Documents' in the 'Login' section of the Bank's website."]},
+    {"id": "reward-points", "pattern": "reward points?|\\bpoints\\b", "examples": ["Dear SBI Cardholder, you have redeemed 999 Reward Points on your card ending 9999 on 12-10-2026 at a store."]},
+    {"id": "low-balance", "pattern": "low balance|balance is low|insufficient (?:balance|funds)", "examples": ["Your FASTag(s) has low balance. Add money at https://example.in/x to avoid double charges at toll plazas."]},
+    {"id": "mandate", "pattern": "mandate .{0,90}(?:registered|created|set ?up|cancelled|revoked|modified)|activated Standing Instructions?|AutoPay \\(E-mandate\\) Alert|e-?mandate registration", "examples": ["AutoPay (E-mandate) Alert:NETFLIX INR999 will be deducted from HDFC Bank CC 9999 ON:05/11/2026 SI Hub ID:X9XXXXXXXX"]},
+    {"id": "offer", "pattern": "\\b(?:offers?|cashback|pre-?approved|eligible|apply now|loan facility|instant loan|personal loan|smart ?emi|EMIs?\\b.{0,40}(?:option|facility|convert|conversion)|convert .{0,60}EMI|converted? (?:it )?into EMIs?|Instant EMI|e-?vouchers?|get flat|congratulations|celebrate|festive|credit limit can be increased|fee waiver|annual spends|spends criteria|initial funding|txn limit|disburs\\w*|access to funds|applying|application|encash|loans?|lounge|demat|avail Rs|best deal|time is ticking|act fast|T&C|TnC|SMS alerts?)\\b", "examples": ["Convert your spend of Rs. 9999 on IDFC FIRST Bank Credit Card into convenient EMIs. Log into the app now"]},
+    {"id": "declined", "pattern": "declined|\\bfailed\\b|unsuccessful|could not be processed|not processed", "examples": ["Your transaction on HDFC Bank card for 99.00 at SOME SHOP is declined due to wrong input of ExpiryDate or CVV. Please try again."]},
+    {"id": "deposit", "pattern": "\\bFD\\b|fixed deposit|recurring deposit", "examples": ["Dear Customer, your FD Number ********9999 for INR 99,999.00 has been opened successfully on 12-10-2026."]},
+    {"id": "beneficiary-confirmation", "pattern": "credited to (?:the )?beneficiary|NEFT money transfer Txn No|RTGS Money Deposited", "examples": ["ICICI BANK NEFT Transaction with reference number ICIC99999999 for Rs. 99999.00 has been credited to the beneficiary account on 12-10-2026 at 10:15:30"]},
+    {"id": "ipo", "pattern": "\\bIPO\\b|\\bbid\\b", "examples": ["IPO bid of Rs.99999 is successful for Some Company Limited. Details: https://example.in/x :PPBL"]},
+    {"id": "card-settings", "pattern": "limits? (?:has been |have been )?(?:set|modified|re-?set|updated|changed)|usage (?:limits?|settings)|re-?set the limit|transaction limit", "examples": ["Dear SBI Cardholder, your request to re-set the limit for Domestic online Trxns. on your SBI Credit Card ending 9999 has been accepted and is set at Rs. 99999"]},
+    {"id": "service", "pattern": "never share|do not share|\\bKYC\\b|safe banking|maintenance|unavailable|log(?:ged)? ?in|password|pay (?:instant )?with payzapp|please confirm following", "examples": ["Dear Customer, Amt Due Rs.9999 on HDFC Bank Card X9999? Pay with PayZapp, your safe Bank zone."]}
+  ],
+  "generic": {
+    "debitWords": "\\b(?:debited|debit|spent|paid|deducted|withdrawn|withdrawal|sent|purchased?|dr)\\b",
+    "creditWords": "\\b(?:credited|credit(?! ?card)|received|deposited|refund(?:ed)?|reversed?|cr)\\b",
+    "moneyWords": "\\b(?:debited|credited|spent|paid|deducted|withdrawn|deposited|received|transferred|txn|transaction|payment|purchase|refund|a/c|account|card|upi|neft|imps|rtgs)\\b",
+    "balanceLabels": [
+      {"kind": "available", "pattern": "(?<![a-z])(?:avl|avbl|avail|available|aval)\\.? ?(?:bal|balance)(?: is)?"},
+      {"kind": "limit", "pattern": "(?<![a-z])(?:avl|avbl|avail|available)\\.? ?(?:lmt|limit|credit limit)(?: is)?"},
+      {"kind": "available", "pattern": "(?<![a-z])acbal"},
+      {"kind": "available", "pattern": "(?<![a-z])(?:curr|current|total|clear|clr|wallet|ledger|a/c|ac)\\.? ?(?:bal|balance)(?: is)?"},
+      {"kind": "available", "pattern": "(?<![a-z])bal(?:ance)?(?: is)?"},
+      {"kind": "outstanding", "pattern": "(?<![a-z])(?:curr(?:ent)?\\.? ?o/s|total outstanding|outstanding(?: of| is)?)"}
+    ],
+    "accountHints": [
+      {"account": "card", "pattern": "card (?:no\\.? ?|number ?|ending (?:with |in )?)?{X}\\s?(?<last4>\\d{4})\\b"},
+      {"account": "account", "pattern": "(?:a/c|acct|account|\\bac)(?: no\\.?| number| ending(?: in| with)?)?\\s?[:.-]?\\s?{X}\\s?(?<last4>\\d{2,6})\\b"},
+      {"account": "account", "pattern": "\\bSB-{X}(?<last4>\\d{2,6})"}
+    ]
+  }
+}
