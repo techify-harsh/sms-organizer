@@ -13,6 +13,7 @@ import com.example.smsclone.data.db.ThreadMeta
 import com.example.smsclone.data.sms.ProviderSms
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.domain.finance.Finance
 import com.example.smsclone.domain.reminders.Reminders
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,6 +26,7 @@ class Ingest(
     private val store: SmsStore,
     private val contacts: ContactResolver,
     private val reminders: Reminders,
+    private val finance: Finance,
 ) {
     /** [alreadyIngested]: this very provider row was ingested a moment earlier (the foreground sync can win the race). */
     data class Result(
@@ -116,6 +118,8 @@ class Ingest(
             updatedAt = now,
         )
         db.threads().upsert(thread)
+        // Finance: a bank SMS becomes (or, under a reused id, stops being) a parsed money row.
+        if (inserted && sms.incoming) finance.record(sms, sender.family)
         val alreadyIngested = !inserted && db.messages().get(sms.id) != null
         val reminder = when {
             inserted && sms.incoming && !thread.blocked -> try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
@@ -132,6 +136,9 @@ class Ingest(
         val known = db.messages().allIds().toHashSet()
         val rules = db.rules().all()
         val all = store.all()
+        // Once per rules version: every bank SMS already here is parsed again. Under the lock, so an arrival's row
+        // written meanwhile is not wiped by the rebuild.
+        lock.withLock { finance.reparseIfNeeded(all) }
         for (sms in all) {
             if (sms.id in known) continue
             ingest(sms, rules)
@@ -144,6 +151,12 @@ class Ingest(
             if (c != t.unreadCount) db.threads().setUnread(t.threadId, c, now)
         }
         if (threadIds.isNotEmpty()) db.threads().deleteNotIn(threadIds)
+    }
+
+    /** Finance's Refresh: parse every bank SMS again with the current rules. */
+    suspend fun refreshFinance() {
+        val all = store.all()
+        lock.withLock { finance.reparseIfNeeded(all, force = true) }
     }
 
     suspend fun markFamilyRead(family: String) {

@@ -12,6 +12,7 @@ import com.example.smsclone.domain.MessageActions
 import com.example.smsclone.domain.QuickReplies
 import com.example.smsclone.domain.ScheduledSender
 import com.example.smsclone.domain.backup.Backup
+import com.example.smsclone.domain.finance.Finance
 import com.example.smsclone.domain.Search
 import com.example.smsclone.domain.SmsSender
 import com.example.smsclone.domain.ThreadActions
@@ -37,6 +38,8 @@ object Graph {
     lateinit var scheduler: ReminderScheduler
         private set
     lateinit var reminders: Reminders
+        private set
+    lateinit var finance: Finance
         private set
     lateinit var ingest: Ingest
         private set
@@ -71,7 +74,8 @@ object Graph {
         contacts = ContactResolver(appContext)
         scheduler = ReminderScheduler(appContext)
         reminders = Reminders(db, scheduler)
-        ingest = Ingest(appContext, db, store, contacts, reminders)
+        finance = Finance(appContext, db)
+        ingest = Ingest(appContext, db, store, contacts, reminders, finance)
         notifier = Notifier(appContext)
         sender = SmsSender(appContext, store, ingest)
         inbound = Inbound(appContext, store, ingest, notifier, settings)
