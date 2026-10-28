@@ -12,5 +12,11 @@ captures/
 
 # e2e runner output
 e2e/out/
-e2e/out/
 e2e/out-api*/instrument*.txt
+
+# release signing: keystores and passwords never go in the repo (README, "Release build")
+*.jks
+*.keystore
+keystore.properties
+# raw SMS dumps (FinanceCoverageTest) belong outside the repo and outside Dropbox
+*.jsonl

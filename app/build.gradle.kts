@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.smsclone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -24,12 +24,28 @@ android {
         localeFilters += listOf("en")
     }
 
+    // Release signing: the keystore and its passwords live outside the repo, in ~/.gradle/gradle.properties (README).
+    // Without those properties the release build still configures and comes out unsigned.
+    val releaseSigning = listOf("SMSORG_STORE_FILE", "SMSORG_STORE_PASSWORD", "SMSORG_KEY_ALIAS", "SMSORG_KEY_PASSWORD")
+        .map { providers.gradleProperty(it).orNull }
+    signingConfigs {
+        if (releaseSigning.all { it != null }) {
+            create("release") {
+                storeFile = file(releaseSigning[0]!!)
+                storePassword = releaseSigning[1]
+                keyAlias = releaseSigning[2]
+                keyPassword = releaseSigning[3]
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
