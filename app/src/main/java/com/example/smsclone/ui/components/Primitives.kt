@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -311,6 +312,7 @@ fun MessageBubble(
     otpCode: String? = null,
     starred: Boolean = false,
     selected: Boolean = false,
+    highlighted: Boolean = false,
     onCopyCode: ((String) -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -321,10 +323,18 @@ fun MessageBubble(
         topStart = 16.dp, topEnd = 16.dp,
         bottomStart = if (outgoing) 16.dp else 4.dp, bottomEnd = if (outgoing) 4.dp else 16.dp,
     )
+    val rowTint by androidx.compose.animation.animateColorAsState(
+        when {
+            selected -> c.surfaceTint
+            highlighted -> c.accent.copy(alpha = 0.16f)
+            else -> Color.Transparent
+        },
+        label = "bubble-row",
+    )
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) c.surfaceTint else Color.Transparent)
+            .background(rowTint)
             .padding(horizontal = Size.gutter, vertical = Space.xs),
         horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start,
     ) {

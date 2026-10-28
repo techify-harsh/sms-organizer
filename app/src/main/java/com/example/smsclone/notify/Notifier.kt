@@ -39,7 +39,7 @@ class Notifier(private val context: Context) {
         val bill = card?.takeIf { it.type == ReminderType.BILL }
         val other = card?.takeIf { it.type != ReminderType.BILL }
 
-        val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id))
+        val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id, sms.id))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setWhen(sms.date)
             .setShowWhen(true)
@@ -178,11 +178,13 @@ class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
 
-    private fun openThread(family: String, id: Int): PendingIntent = PendingIntent.getActivity(
+    /** Fix #2: carries the message id, so a tap lands on that message rather than wherever the chat was. */
+    private fun openThread(family: String, id: Int, smsId: Long = -1): PendingIntent = PendingIntent.getActivity(
         context, id,
         Intent(context, MainActivity::class.java)
             .setAction(MainActivity.ACTION_OPEN_THREAD)
             .putExtra(MainActivity.EXTRA_FAMILY, family)
+            .putExtra(MainActivity.EXTRA_SMS_ID, smsId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

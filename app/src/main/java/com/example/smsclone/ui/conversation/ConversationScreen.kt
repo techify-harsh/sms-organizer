@@ -1,5 +1,7 @@
 package com.example.smsclone.ui.conversation
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -57,7 +59,7 @@ import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.Space
 
 @Composable
-fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
+fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId: Long = -1, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -82,9 +84,27 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
 
     BackHandler(enabled = selecting) { vm.clearSelection() }
 
+    // Fix #2: opened from a notification, land on that message (once it is in the list) and light it briefly.
+    var focusPending by rememberSaveable { mutableStateOf(focusSmsId > 0) }
+    var highlighted by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(ui.messages.size) {
-        if (ui.messages.isNotEmpty()) listState.animateScrollToItem(ui.messages.size + 1)
+        val focusAt = if (focusPending) itemIndexOf(ui.messages, focusSmsId) else -1
+        when {
+            focusAt >= 0 -> {
+                focusPending = false
+                listState.scrollToItem((focusAt - 1).coerceAtLeast(0)) // one row of context above it
+                highlighted = focusSmsId
+            }
+            focusPending && !ui.loaded -> Unit // wait for the list; the row was written before the notification
+            else -> {
+                focusPending = false
+                if (ui.messages.isNotEmpty()) listState.animateScrollToItem(ui.messages.size + 1)
+            }
+        }
         vm.markRead()
+    }
+    LaunchedEffect(highlighted) {
+        if (highlighted != null) { delay(HIGHLIGHT_MS); highlighted = null }
     }
 
     Scaffold(
@@ -194,6 +214,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
                             otpCode = m.otpCode,
                             starred = m.starred,
                             selected = m.smsId in selected,
+                            highlighted = m.smsId == highlighted,
                             onCopyCode = { code ->
                                 vm.copyCode(code)
                                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
@@ -269,4 +290,19 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, onOpenQuic
     if (confirmBlock) {
         ConfirmDialog(stringResource(R.string.confirm_block), stringResource(R.string.action_block), onConfirm = { confirmBlock = false; vm.block(); onBack() }, onDismiss = { confirmBlock = false })
     }
+}
+
+private const val HIGHLIGHT_MS = 2_000L
+
+/** Position of a message in the conversation list, counting the day separators drawn above it; -1 when absent. */
+internal fun itemIndexOf(messages: List<MessageUi>, smsId: Long): Int {
+    var index = 0
+    var lastDay = -1L
+    for (m in messages) {
+        val day = TimeText.dayKey(m.date)
+        if (day != lastDay) { lastDay = day; index++ }
+        if (m.smsId == smsId) return index
+        index++
+    }
+    return -1
 }

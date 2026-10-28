@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 data class AppState(val isDefaultSmsApp: Boolean = false, val notificationsEnabled: Boolean = true)
 
 sealed class NavRequest {
-    data class Thread(val family: String) : NavRequest()
+    data class Thread(val family: String, val focusSmsId: Long = -1) : NavRequest()
     data class Compose(val to: String, val body: String) : NavRequest()
     data object Reminders : NavRequest()
 }
@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         when (intent.action) {
-            ACTION_OPEN_THREAD -> intent.getStringExtra(EXTRA_FAMILY)?.let { navRequest = NavRequest.Thread(it) }
+            ACTION_OPEN_THREAD -> intent.getStringExtra(EXTRA_FAMILY)?.let { navRequest = NavRequest.Thread(it, intent.getLongExtra(EXTRA_SMS_ID, -1)) }
             ACTION_OPEN_REMINDERS -> navRequest = NavRequest.Reminders
             Intent.ACTION_SENDTO, Intent.ACTION_VIEW, Intent.ACTION_SEND -> {
                 val data = intent.data
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(request) {
             when (request) {
-                is NavRequest.Thread -> nav.navigate("conversation/${Uri.encode(request.family)}")
+                is NavRequest.Thread -> nav.navigate("conversation/${Uri.encode(request.family)}?focus=${request.focusSmsId}")
                 is NavRequest.Compose -> {
                     if (request.to.isNotBlank() && request.body.isBlank()) {
                         nav.navigate("conversation/${Uri.encode(SenderNormalizer.normalize(SenderNormalizer.e164(request.to)).family)}")
@@ -251,13 +251,17 @@ class MainActivity : ComponentActivity() {
             composable("settings/phone-guide") { PhoneGuideScreen(onBack = { nav.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
             composable(
-                "conversation/{family}",
-                arguments = listOf(navArgument("family") { type = NavType.StringType }),
+                "conversation/{family}?focus={focus}",
+                arguments = listOf(
+                    navArgument("family") { type = NavType.StringType },
+                    navArgument("focus") { type = NavType.LongType; defaultValue = -1L },
+                ),
             ) { entry ->
                 val family = Uri.decode(entry.arguments?.getString("family").orEmpty())
                 val vm: ConversationViewModel = viewModel(key = "conv-$family", factory = ConversationViewModel.Factory(family))
                 ConversationScreen(
                     vm = vm, onBack = { nav.popBackStack() },
+                    focusSmsId = entry.arguments?.getLong("focus") ?: -1L,
                     onOpenQuickReplies = { nav.navigate("settings/quick-replies") },
                     onNewReminder = { smsId, fam -> nav.navigate("reminders/new?smsId=$smsId&family=${Uri.encode(fam)}") },
                 )
@@ -286,5 +290,6 @@ class MainActivity : ComponentActivity() {
         const val ACTION_OPEN_THREAD = "com.example.smsclone.OPEN_THREAD"
         const val ACTION_OPEN_REMINDERS = "com.example.smsclone.OPEN_REMINDERS"
         const val EXTRA_FAMILY = "family"
+        const val EXTRA_SMS_ID = "sms_id"
     }
 }
