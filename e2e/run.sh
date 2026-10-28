@@ -44,6 +44,9 @@ adb emu sms send 7700${T}01 "Radio test: personal hello" >/dev/null; sleep 2
 check F01-H2 "$(titles | grep -c "Radio test: personal hello")" "personal SMS over the radio notifies on the People channel ($(chan personal) on channel)"
 adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; sleep 2
 check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=com.example.smsclone') custom views)"
+# The WebOTP form Android 17 holds back for 3 hours from apps that are not the default SMS app: it must alert at once here.
+adb emu sms send VM-TSTWEB-S "629104 is your Example code. @example.com #629104" >/dev/null; sleep 3
+check F02-H3 "$(titles | grep -c 'Code 629104')" "a WebOTP-format code alerts at once as a code"
 adb emu sms send AD-TSTOFR-P "Radio promo: 50% off. Reply STOP" >/dev/null; sleep 2
 check F04-H1 "$([ "$(chan promotions)" -ge 1 ] && echo 1 || echo 0)" "promo over the radio lands on the quiet Offers channel"
 before=$(adb shell content query --uri content://sms --projection _id --where "\"address='VM-TSTOTP-S'\"" | grep -c Row)
@@ -66,7 +69,7 @@ check NH-H5 "$([ -z "$(missed)" ] && echo 1 || echo 0)" "the record clears once 
 crashes=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "$PKG")
 check CR-H1 "$([ "$crashes" = 0 ] && echo 1 || echo 0)" "no crashes in logcat for the package ($crashes)"
 # clean up the radio senders
-for a in VM-TSTOTP-S AD-TSTOFR-P "+917700${T}01" "+917700${T}02"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
+for a in VM-TSTOTP-S VM-TSTWEB-S AD-TSTOFR-P "+917700${T}01" "+917700${T}02"; do adb shell content delete --uri content://sms --where "\"address='$a'\"" >/dev/null 2>&1; done
 
 note "== total: $pass passed, $fail failed"
 [ "$fail" = 0 ]

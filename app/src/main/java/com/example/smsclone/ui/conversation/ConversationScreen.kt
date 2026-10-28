@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.conversation
 
+import androidx.compose.foundation.layout.isImeVisible
 import com.example.smsclone.domain.Sims
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.height
@@ -67,6 +68,7 @@ import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.AppType
 import com.example.smsclone.ui.theme.Space
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId: Long = -1, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
     val c = AppTheme.colors
@@ -76,8 +78,9 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
     val scheduled by vm.scheduled.collectAsStateWithLifecycle()
     val quickReplies by vm.quickReplies.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    var draft by remember { mutableStateOf("") }
-    var scheduledAt by remember { mutableStateOf<Long?>(null) }
+    // Saveable: survives rotation, which Android 16 forces on tablets and foldables.
+    var draft by rememberSaveable { mutableStateOf("") }
+    var scheduledAt by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickingTime by remember { mutableStateOf(false) }
     var attaching by remember { mutableStateOf(false) }
     var stripHidden by remember { mutableStateOf(false) }
@@ -174,7 +177,10 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         bottomBar = {
             if (!selecting) {
                 Column {
-                    if (ui.isPhone && prefs.quickRepliesOn && !stripHidden && quickReplies.isNotEmpty()) {
+                    // A phone on its side with the keyboard up has about 150 dp left: the strip would push the header off.
+                    val shortWithKeyboard = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480 &&
+                        androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                    if (ui.isPhone && prefs.quickRepliesOn && !stripHidden && !shortWithKeyboard && quickReplies.isNotEmpty()) {
                         QuickReplyStrip(
                             replies = quickReplies.map { it.text },
                             onSend = { vm.send(it, withSignature = false) },

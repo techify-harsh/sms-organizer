@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.compose
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,10 +49,10 @@ fun ComposeScreen(
     var recipients by remember {
         mutableStateOf(initialTo.split(',', ';').filter { SenderNormalizer.isDialable(it) }.map { Recipient(null, SenderNormalizer.e164(it)) }.distinctBy { it.e164 })
     }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var matches by remember { mutableStateOf(emptyList<ContactResolver.Match>()) }
     var triedInvalid by remember { mutableStateOf(false) }
-    var body by remember { mutableStateOf(initialBody) }
+    var body by rememberSaveable { mutableStateOf(initialBody) }
     val groupMode by Graph.settings.prefs.map { it.groupMode }.collectAsState(initial = GroupMode.BULK)
 
     // Debounced contact search; numbers already chosen drop out of the list.

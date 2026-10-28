@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.reminders
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +79,7 @@ import java.util.Calendar
 @Composable
 fun DateTimePickers(initial: Long?, onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
-    var step by remember { mutableStateOf(0) }
+    var step by rememberSaveable { mutableStateOf(0) }
     val start = initial ?: (System.currentTimeMillis() + 3_600_000L)
     val dateState = rememberDatePickerState(initialSelectedDateMillis = start)
     val cal = remember { Calendar.getInstance().apply { timeInMillis = start } }
@@ -114,9 +115,9 @@ fun DateTimePickers(initial: Long?, onPicked: (Long) -> Unit, onDismiss: () -> U
 fun NewReminderScreen(initialSmsId: Long?, initialFamily: String?, onBack: () -> Unit) {
     val c = AppTheme.colors
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var at by remember { mutableStateOf<Long?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var at by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf(false) }
     var attached by remember { mutableStateOf<ProviderSms?>(null) }
     var attachedFamily by remember { mutableStateOf(initialFamily) }

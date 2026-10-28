@@ -1,5 +1,6 @@
 package com.example.smsclone.ui.conversation
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +71,7 @@ class QuickRepliesViewModel : ViewModel() {
 fun QuickRepliesScreen(vm: QuickRepliesViewModel, onBack: () -> Unit) {
     val c = AppTheme.colors
     val replies by vm.replies.collectAsStateWithLifecycle()
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<QuickReply?>(null) }
     var menu by remember { mutableStateOf(false) }
 

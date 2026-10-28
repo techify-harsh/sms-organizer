@@ -183,7 +183,15 @@ class SmsStore(private val context: Context) {
     }
 
     companion object {
+        /**
+         * Asks RoleManager on Android 10+. On Android 16 `Telephony.Sms.getDefaultSmsPackage` returns null even while
+         * this app holds the SMS role, which made the whole app think it was not the SMS app.
+         */
         fun isDefaultSmsApp(context: Context): Boolean =
-            Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                context.getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_SMS) == true
+            } else {
+                Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+            }
     }
 }

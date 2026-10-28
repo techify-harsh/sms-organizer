@@ -95,7 +95,11 @@ object Classifier {
 
 /** One-time-password detection. Code plus context word within the same message. */
 object Otp {
-    private val context = Regex("(otp|one[- ]time|verification code|passcode|security code|login code|code is|code:|is your code)", RegexOption.IGNORE_CASE)
+    // "is your Amazon code" and the WebOTP line "@amazon.in #629104" (the format Android 17 guards) count as context too.
+    private val context = Regex(
+        "(otp|one[- ]time|verification code|passcode|security code|login code|code is|code:|is your code|is your [\\p{L} ]{1,30}code|@[a-z0-9.-]+\\.[a-z]{2,}\\s+#[0-9]{4,8})",
+        RegexOption.IGNORE_CASE,
+    )
     private val code = Regex("(?<![0-9])([0-9]{4,8})(?![0-9])")
     private val notCodes = Regex("(rs\\.?|inr|₹)\\s?[0-9]", RegexOption.IGNORE_CASE)
 
