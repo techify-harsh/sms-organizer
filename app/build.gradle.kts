@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.smsclone"
+    namespace = "net.smsdesk"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.smsclone"
+        applicationId = "net.smsdesk"
         minSdk = 26
         targetSdk = 36
         versionCode = 6

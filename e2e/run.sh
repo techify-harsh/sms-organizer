@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")/.."
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
 export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
-PKG=com.example.smsclone.debug
+PKG=net.smsdesk.debug
 OUT=e2e/out; mkdir -p "$OUT"; : > "$OUT/summary.txt"
 pass=0; fail=0
 note(){ echo "$1" | tee -a "$OUT/summary.txt"; }
@@ -39,13 +39,13 @@ ls "$OUT/shots" 2>/dev/null | head -5 | sed 's/^/  shot: /'
 read ip ifail < "$OUT/summary.txt.counts"; pass=$((pass+ip)); fail=$((fail+ifail))
 
 note "== radio checks"
-adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 2
+adb shell am start -n $PKG/net.smsdesk.ui.MainActivity >/dev/null; sleep 2
 adb shell input keyevent 3; sleep 1   # home, so notifications are not swallowed by an open thread
 T=$(date +%s | tail -c 5)
 adb emu sms send 7700${T}01 "Radio test: personal hello" >/dev/null; waitfor 'titles | grep -q "Radio test: personal hello"' 
 check F01-H2 "$(titles | grep -c "Radio test: personal hello")" "personal SMS over the radio notifies on the People channel ($(chan personal) on channel)"
 adb emu sms send VM-TSTOTP-S "Your OTP for login is 775533. Valid for 5 min." >/dev/null; waitfor 'titles | grep -q "Code 775533"' 
-check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=com.example.smsclone') custom views)"
+check F02-H2 "$(titles | grep -c 'Code 775533')" "OTP over the radio posts the custom code notification ($(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'contentView=net.smsdesk') custom views)"
 adb emu sms send AD-TSTOFR-P "Radio promo: 50% off. Reply STOP" >/dev/null; sleep 2
 check F04-H1 "$([ "$(chan promotions)" -ge 1 ] && echo 1 || echo 0)" "promo over the radio lands on the quiet Offers channel"
 # Start the Delete check from an empty shade, so leftovers from the specs and Android's grouping cannot hide the button.
@@ -71,7 +71,7 @@ check F01-N2 "$([ -n "$X" ] && [ "$after" -lt "$before" ] && echo 1 || echo 0)" 
 # The WebOTP form Android 17 holds back for 3 hours from apps that are not the default SMS app: it must alert at once here.
 adb emu sms send VM-TSTWEB-S "629104 is your Example code. @example.com #629104" >/dev/null; waitfor 'titles | grep -q "Code 629104"' 
 check F02-H3 "$(titles | grep -c 'Code 629104')" "a WebOTP-format code alerts at once as a code"
-adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity -a android.intent.action.SENDTO -d smsto:9876543210 >/dev/null 2>&1; sleep 2.5
+adb shell am start -n $PKG/net.smsdesk.ui.MainActivity -a android.intent.action.SENDTO -d smsto:9876543210 >/dev/null 2>&1; sleep 2.5
 check F10-E2 "$(dumpui | grep -c '98765 43210')" "smsto: intent opens the conversation for that number"
 adb shell input keyevent 4
 # Fix #1: take the permission away, send a message, and the app must record which switch stopped the alert; give it back and the record clears.
@@ -80,7 +80,7 @@ adb shell pm revoke $PKG android.permission.POST_NOTIFICATIONS; sleep 1
 adb emu sms send 7700${T}02 "Radio test: silent hello" >/dev/null; waitfor '[ -n "$(missed)" ]' 
 check NH-H4 "$(missed | grep -c PERMISSION)" "a message with notifications refused records the switch ($(missed))"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-adb shell am start -n $PKG/com.example.smsclone.ui.MainActivity >/dev/null; sleep 3; adb shell input keyevent 3; sleep 1
+adb shell am start -n $PKG/net.smsdesk.ui.MainActivity >/dev/null; sleep 3; adb shell input keyevent 3; sleep 1
 check NH-H5 "$([ -z "$(missed)" ] && echo 1 || echo 0)" "the record clears once the switch is back on and the app is opened"
 crashes=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "$PKG")
 check CR-H1 "$([ "$crashes" = 0 ] && echo 1 || echo 0)" "no crashes in logcat for the package ($crashes)"

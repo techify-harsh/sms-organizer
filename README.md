@@ -28,8 +28,8 @@ Needs JDK 17 and the Android SDK (platform 36).
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
-./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk, id com.example.smsclone.debug
-./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk, id com.example.smsclone
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk, id net.smsdesk.debug
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk, id net.smsdesk
 ```
 
 ### Release signing
