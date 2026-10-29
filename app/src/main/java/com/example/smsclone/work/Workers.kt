@@ -9,14 +9,16 @@ import androidx.work.WorkerParameters
 import com.example.smsclone.Graph
 import com.example.smsclone.data.db.Category
 import com.example.smsclone.data.settings.AutoBackup
+import com.example.smsclone.domain.OldSmsRule
 import com.example.smsclone.domain.backup.Backup
 import java.util.concurrent.TimeUnit
 
-/** S09: deletes old OTP, promotional and blocked messages once a day, per the Message rules settings. */
+/** S09: deletes old OTP, promotional and blocked messages once a day, per the Message rules settings, then clears old messages by tab. */
 class RetentionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         Graph.init(applicationContext)
         Retention.run()
+        OldSms.run()
         return Result.success()
     }
 }
@@ -46,6 +48,23 @@ object Retention {
         Graph.recycleBin.purge(now)
         if (ids.isEmpty()) return 0
         Graph.messageActions.delete(ids.toList(), keepInBin = false)
+        return ids.size
+    }
+}
+
+/** Message rules › Clear old messages: old, unstarred messages in the ticked tabs go to the Recycle bin (30 days to restore). */
+object OldSms {
+    private const val CHUNK = 400 // under SQLite's 999 bound variables on older Androids
+
+    /** Returns how many messages went to the bin. 0 when the rule is off or no tab is ticked. */
+    suspend fun run(now: Long = System.currentTimeMillis()): Int {
+        val p = Graph.settings.prefsNow()
+        if (!p.clearOldOn || p.clearOldTabs.isEmpty()) return 0
+        val db = Graph.db
+        val cutoff = OldSmsRule.cutoff(now, p.clearOldMonths)
+        val threadIds = OldSmsRule.threadsIn(db.threads().all(), p.clearOldTabs)
+        val ids = threadIds.chunked(CHUNK).flatMap { OldSmsRule.pick(db.messages().forThreads(it), cutoff) }
+        ids.chunked(CHUNK).forEach { Graph.messageActions.delete(it, keepInBin = true) }
         return ids.size
     }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Message rules › Clear old messages. Kept apart from strings.xml while 0.3.0 is open there. -->
+<resources>
+    <string name="clear_old_title">Clear old messages</string>
+    <string name="clear_old_off">Off</string>
+    <string name="clear_old_on_sub">Older than %1$s, from %2$s</string>
+    <string name="clear_old_age">Older than</string>
+    <string name="clear_old_tabs">Clear from these tabs</string>
+    <string name="clear_old_3">3 months</string>
+    <string name="clear_old_6">6 months</string>
+    <string name="clear_old_12">1 year</string>
+    <string name="clear_old_hint">Runs once a day. Messages older than the age you pick, in the ticked tabs, move to the Recycle bin, where you can restore them for 30 days. Starred messages are never cleared.</string>
+    <string name="clear_old_confirm_title">Clear old messages?</string>
+    <string name="clear_old_confirm">Messages older than %1$s in %2$s will move to the Recycle bin now, and again every day. Starred messages stay.\n\nYou can restore them from the Recycle bin for 30 days. After that they are deleted for good.</string>
+    <string name="clear_old_none">Tick at least one tab first</string>
+    <string name="clear_old_done">%1$d message(s) moved to the Recycle bin</string>
+    <string name="action_turn_on">Turn on</string>
+</resources>

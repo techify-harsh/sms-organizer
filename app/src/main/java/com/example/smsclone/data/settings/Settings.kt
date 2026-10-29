@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.smsclone.domain.OldSmsRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -54,6 +56,10 @@ class Settings(private val context: Context) {
         val deleteOtpAfterDays: Int = 0,
         val deletePromoAfterDays: Int = 0,
         val deleteBlockedAfterDays: Int = 0,
+        /** Clear old messages: off until the user confirms. Which tabs (categories) and how old, in months (3, 6 or 12). */
+        val clearOldOn: Boolean = false,
+        val clearOldTabs: Set<String> = OldSmsRule.DEFAULT_TABS,
+        val clearOldMonths: Int = OldSmsRule.DEFAULT_MONTHS,
         val autoBackup: String = AutoBackup.OFF,
         val backupFolderUri: String = "",
         val lastBackupAt: Long = 0,
@@ -95,6 +101,9 @@ class Settings(private val context: Context) {
             deleteOtpAfterDays = p[DELETE_OTP_DAYS] ?: 0,
             deletePromoAfterDays = p[DELETE_PROMO_DAYS] ?: 0,
             deleteBlockedAfterDays = p[DELETE_BLOCKED_DAYS] ?: 0,
+            clearOldOn = p[CLEAR_OLD_ON] ?: false,
+            clearOldTabs = p[CLEAR_OLD_TABS]?.let(OldSmsRule::cleanTabs) ?: OldSmsRule.DEFAULT_TABS,
+            clearOldMonths = OldSmsRule.cleanMonths(p[CLEAR_OLD_MONTHS]),
             autoBackup = p[AUTO_BACKUP] ?: AutoBackup.OFF,
             backupFolderUri = p[BACKUP_FOLDER] ?: "",
             lastBackupAt = p[LAST_BACKUP_AT] ?: 0L,
@@ -154,6 +163,10 @@ class Settings(private val context: Context) {
     suspend fun setDeleteOtpAfterDays(v: Int) = set(DELETE_OTP_DAYS, v)
     suspend fun setDeletePromoAfterDays(v: Int) = set(DELETE_PROMO_DAYS, v)
     suspend fun setDeleteBlockedAfterDays(v: Int) = set(DELETE_BLOCKED_DAYS, v)
+    /** One edit, so the rule never runs with a half-saved choice. */
+    suspend fun setClearOld(on: Boolean, tabs: Set<String>, months: Int) {
+        context.prefs.edit { it[CLEAR_OLD_ON] = on; it[CLEAR_OLD_TABS] = OldSmsRule.cleanTabs(tabs); it[CLEAR_OLD_MONTHS] = OldSmsRule.cleanMonths(months) }
+    }
     suspend fun setAutoBackup(v: String) = set(AUTO_BACKUP, v)
     suspend fun setBackupFolderUri(v: String) = set(BACKUP_FOLDER, v)
     suspend fun setLastBackup(at: Long, bytes: Long) {
@@ -185,6 +198,9 @@ class Settings(private val context: Context) {
         val DELETE_OTP_DAYS = intPreferencesKey("delete_otp_after_days")
         val DELETE_PROMO_DAYS = intPreferencesKey("delete_promo_after_days")
         val DELETE_BLOCKED_DAYS = intPreferencesKey("delete_blocked_after_days")
+        val CLEAR_OLD_ON = booleanPreferencesKey("clear_old_on")
+        val CLEAR_OLD_TABS = stringSetPreferencesKey("clear_old_tabs")
+        val CLEAR_OLD_MONTHS = intPreferencesKey("clear_old_months")
         val AUTO_BACKUP = stringPreferencesKey("auto_backup")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder_uri")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")

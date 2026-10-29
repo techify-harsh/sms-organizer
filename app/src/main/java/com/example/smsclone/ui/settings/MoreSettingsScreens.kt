@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +73,7 @@ import com.example.smsclone.ui.components.SettingsSection
 import com.example.smsclone.ui.components.SettingsToggleRow
 import com.example.smsclone.ui.components.SubHeader
 import com.example.smsclone.ui.components.categoryLabel
+import com.example.smsclone.domain.OldSmsRule
 import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.AppType
 import com.example.smsclone.ui.theme.LightColors
@@ -76,6 +81,7 @@ import com.example.smsclone.ui.theme.DarkColors
 import com.example.smsclone.ui.theme.AccentTokens
 import com.example.smsclone.ui.theme.Size
 import com.example.smsclone.ui.theme.Space
+import com.example.smsclone.work.OldSms
 import com.example.smsclone.work.Retention
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -188,6 +194,8 @@ fun MessageRulesScreen(vm: PrefsViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val p by vm.prefs.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<String?>(null) }
+    /** A Clear old messages choice (tabs, months) waiting for the user's yes before the rule runs with it. */
+    var clearOldAsk by remember { mutableStateOf<Pair<Set<String>, Int>?>(null) }
     val scope = rememberCoroutineScope()
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.settings_rules), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
@@ -205,15 +213,78 @@ fun MessageRulesScreen(vm: PrefsViewModel, onBack: () -> Unit) {
                     Text(stringResource(R.string.action_clean_now), style = AppType.base)
                 }
             }
+            ClearOldSection(p, onChange = { on, tabs, months ->
+                when {
+                    // A tab added or a shorter age while on clears more: say so first, like turning it on.
+                    on && (!p.clearOldOn || OldSmsRule.widens(p.clearOldTabs, p.clearOldMonths, tabs, months)) ->
+                        if (tabs.isEmpty()) Toast.makeText(context, context.getString(R.string.clear_old_none), Toast.LENGTH_SHORT).show()
+                        else clearOldAsk = tabs to months
+                    else -> vm.io { Graph.settings.setClearOld(on && tabs.isNotEmpty(), tabs, months) }
+                }
+            }, onPickAge = { dialog = "clear_age" })
             Spacer(Modifier.height(Space.huge))
         }
+    }
+    clearOldAsk?.let { (tabs, months) ->
+        val tabNames = OldSmsRule.TABS.filter { it in tabs }.map { categoryLabel(it) }.joinToString(", ")
+        AlertDialog(
+            onDismissRequest = { clearOldAsk = null }, containerColor = c.bg,
+            title = { Text(stringResource(R.string.clear_old_confirm_title), style = AppType.lg, color = c.text) },
+            text = { Text(stringResource(R.string.clear_old_confirm, clearOldAgeLabel(months), tabNames), style = AppType.base, color = c.text) },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearOldAsk = null
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { Graph.settings.setClearOld(true, tabs, months); OldSms.run() }
+                        withContext(Dispatchers.Main) { Toast.makeText(context, context.getString(R.string.clear_old_done, n), Toast.LENGTH_SHORT).show() }
+                    }
+                }) { Text(stringResource(R.string.action_turn_on), color = c.accent) }
+            },
+            dismissButton = { TextButton(onClick = { clearOldAsk = null }) { Text(stringResource(R.string.action_cancel), color = c.accent) } },
+        )
     }
     val options = RETENTION_CHOICES.map { it.toString() to retentionLabel(it) }
     when (dialog) {
         "otp" -> ChoiceDialog(stringResource(R.string.rules_otp), options, p.deleteOtpAfterDays.toString(), onPick = { vm.io { Graph.settings.setDeleteOtpAfterDays(it.toInt()) }; dialog = null }, onDismiss = { dialog = null })
         "promo" -> ChoiceDialog(stringResource(R.string.rules_promo), options, p.deletePromoAfterDays.toString(), onPick = { vm.io { Graph.settings.setDeletePromoAfterDays(it.toInt()) }; dialog = null }, onDismiss = { dialog = null })
         "blocked" -> ChoiceDialog(stringResource(R.string.rules_blocked), options, p.deleteBlockedAfterDays.toString(), onPick = { vm.io { Graph.settings.setDeleteBlockedAfterDays(it.toInt()) }; dialog = null }, onDismiss = { dialog = null })
+        "clear_age" -> ChoiceDialog(stringResource(R.string.clear_old_age), OldSmsRule.MONTHS.map { it.toString() to clearOldAgeLabel(it) }, p.clearOldMonths.toString(), onPick = { picked ->
+            dialog = null
+            val months = picked.toInt()
+            if (p.clearOldOn && OldSmsRule.widens(p.clearOldTabs, p.clearOldMonths, p.clearOldTabs, months)) clearOldAsk = p.clearOldTabs to months
+            else vm.io { Graph.settings.setClearOld(p.clearOldOn, p.clearOldTabs, months) }
+        }, onDismiss = { dialog = null })
     }
+}
+
+@Composable
+fun clearOldAgeLabel(months: Int): String = when (months) {
+    3 -> stringResource(R.string.clear_old_3); 6 -> stringResource(R.string.clear_old_6); else -> stringResource(R.string.clear_old_12)
+}
+
+/** Message rules › Clear old messages: the switch, the age, and one box per tab. Every change goes through [onChange]. */
+@Composable
+private fun ClearOldSection(p: Settings.Prefs, onChange: (on: Boolean, tabs: Set<String>, months: Int) -> Unit, onPickAge: () -> Unit) {
+    val c = AppTheme.colors
+    SettingsSection(stringResource(R.string.clear_old_title))
+    val tabNames = OldSmsRule.TABS.filter { it in p.clearOldTabs }.map { categoryLabel(it) }.joinToString(", ")
+    val sub = if (p.clearOldOn) stringResource(R.string.clear_old_on_sub, clearOldAgeLabel(p.clearOldMonths), tabNames) else stringResource(R.string.clear_old_off)
+    SettingsToggleRow(stringResource(R.string.clear_old_title), sub, p.clearOldOn) { on -> onChange(on, p.clearOldTabs, p.clearOldMonths) }
+    SettingsRow(stringResource(R.string.clear_old_age), null, value = clearOldAgeLabel(p.clearOldMonths), chevron = false, onClick = onPickAge)
+    Text(stringResource(R.string.clear_old_tabs), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(start = Size.gutter, end = Size.gutter, top = Space.md))
+    OldSmsRule.TABS.forEach { tab ->
+        val ticked = tab in p.clearOldTabs
+        Row(
+            Modifier.fillMaxWidth().height(Size.settingsRow)
+                .toggleable(value = ticked, role = Role.Checkbox) { onChange(p.clearOldOn, if (it) p.clearOldTabs + tab else p.clearOldTabs - tab, p.clearOldMonths) }
+                .padding(horizontal = Size.gutter),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(categoryLabel(tab), style = AppType.base, color = c.text, modifier = Modifier.weight(1f))
+            Checkbox(checked = ticked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = c.accent, uncheckedColor = c.borderInput, checkmarkColor = c.onAccent))
+        }
+    }
+    Text(stringResource(R.string.clear_old_hint), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(Size.gutter))
 }
 
 // ---------- S11 Swipe actions ----------
