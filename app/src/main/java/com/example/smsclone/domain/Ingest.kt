@@ -41,6 +41,8 @@ class Ingest(
         val finance: FinanceEvent? = null,
         /** The account [finance] belongs to, as the Finance page names it ("HDFC XX8045"). */
         val financeAccount: String? = null,
+        /** How far to trust the sender of this message; red drops the money and bill summaries from the notification. */
+        val trust: SenderTrust.Verdict = SenderTrust.Verdict(SenderTrust.Level.NONE),
     )
 
     // One message at a time: the receiver and the sync that runs when the app opens can reach the same row together,
@@ -70,7 +72,7 @@ class Ingest(
             // S28: a group the user wrote to is people, whatever the words say.
             Classifier.Decision(Category.PERSONAL, CategorySource.DEFAULT, null)
         } else {
-            Classifier.classify(sender, sms.address, sms.body, rules) { mostlyMoney(sms.threadId) }
+            Classifier.classify(sender, sms.address, sms.body, rules, sms.date)
         }
 
         val otp = if (sms.incoming) Otp.find(sms.body) else null
@@ -97,11 +99,13 @@ class Ingest(
         val inserted = db.messages().insertIgnore(meta) != -1L
         if (inserted) db.messages().insertFts(MessageFts(sms.id, sms.body))
 
+        val contactName = if (sender.isPhone) contacts.lookupName(sender.family) else null
         val displayName = if (group) {
             SenderNormalizer.groupMembers(sender.family).joinToString(", ") { contacts.lookupName(it) ?: SenderNormalizer.displayPhone(it) }
         } else if (sender.isPhone) {
-            contacts.lookupName(sender.family) ?: SenderNormalizer.displayPhone(sender.family)
-        } else sender.family
+            contactName ?: SenderNormalizer.displayPhone(sender.family)
+        } else sms.address.trim() // the full sender ID as received, never a friendly name
+        val trust = if (sms.incoming) SenderTrust.assess(sms.address, sms.body, sms.date, isContact = contactName != null) else SenderTrust.Verdict(SenderTrust.Level.NONE)
 
         val thread = ThreadMeta(
             threadId = sms.threadId,
@@ -124,15 +128,16 @@ class Ingest(
         )
         db.threads().upsert(thread)
         // Finance: a bank SMS becomes (or, under a reused id, stops being) a parsed money row.
-        val recorded = if (inserted && sms.incoming) finance.record(sms, sender.family) else null
+        val recorded = if (inserted && sms.incoming) finance.record(sms, sender) else null
         val alreadyIngested = !inserted && db.messages().get(sms.id) != null
         val money = recorded ?: if (alreadyIngested && sms.incoming) db.finance().get(sms.id) else null
         val reminder = when {
-            inserted && sms.incoming && !thread.blocked -> try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
+            // A red sender gets no card: a fake bill's Pay button would open the fraudster's link.
+            inserted && sms.incoming && !thread.blocked && !trust.red -> try { reminders.extract(sms, sender.family) } catch (e: Exception) { null }
             alreadyIngested && sms.incoming -> db.reminders().bySourceSms(sms.id)
             else -> null
         }
-        return Result(thread, db.messages().get(sms.id) ?: meta, sms, inserted, reminder, alreadyIngested, money, money?.let(finance::accountName))
+        return Result(thread, db.messages().get(sms.id) ?: meta, sms, inserted, reminder, alreadyIngested, money, money?.let(finance::accountName), trust)
     }
 
     /** Imports everything in the provider that Room does not know yet, then fixes unread counts. */
@@ -171,17 +176,10 @@ class Ingest(
         db.threads().markFamilyRead(family, System.currentTimeMillis())
     }
 
-    /** At least half of the chat's incoming messages carry money wording with an amount. */
-    private fun mostlyMoney(threadId: Long): Boolean {
-        val incoming = store.forThreads(listOf(threadId)).filter { it.incoming }
-        if (incoming.isEmpty()) return true
-        return incoming.count { Classifier.financeWord(it.body) != null } * 2 >= incoming.size
-    }
-
     /**
-     * Once per version of the Finance rule: chats the app sorted itself are decided again from their latest incoming
-     * message, between Finance and Updates only. The user's own moves are left alone. v2 added markets, funds and
-     * insurers by sender and the mostly-money check for shops.
+     * Once, on the first sync of 0.3: every chat the app sorted itself is decided again from its latest incoming
+     * message under the sender-ID rules, so a shop or an ID without an operator code leaves Transactions. Moves the
+     * user made stay (the v8 migration already took back a move to Transactions on an unregistered ID).
      */
     private suspend fun backfillFinance() {
         val prefs = context.getSharedPreferences(MIGRATIONS, Context.MODE_PRIVATE)
@@ -189,11 +187,12 @@ class Ingest(
         val now = System.currentTimeMillis()
         val rules = db.rules().all()
         for (t in db.threads().all()) {
-            if (t.category != Category.TRANSACTIONS && t.category != Category.FINANCE) continue
-            if (t.categorySource == CategorySource.USER) continue
+            if (t.categorySource == CategorySource.USER || t.senderFamily.startsWith("+") || SenderNormalizer.isGroup(t.senderFamily)) continue
             val latest = store.forThreads(listOf(t.threadId)).lastOrNull { it.incoming } ?: continue
-            val d = Classifier.classify(SenderNormalizer.normalize(latest.address), latest.address, latest.body, rules) { mostlyMoney(t.threadId) }
-            if (d.category != t.category && (d.category == Category.FINANCE || d.category == Category.TRANSACTIONS)) {
+            // A chat quiet since before July 2025 keeps its tab: the sender-ID rules judge only what came after.
+            if (latest.date < MoneySenders.SUFFIX_CUTOFF) continue
+            val d = Classifier.classify(SenderNormalizer.normalize(latest.address), latest.address, latest.body, rules, latest.date)
+            if (d.category != t.category || d.reason != t.categoryReason) {
                 db.threads().setCategory(listOf(t.senderFamily), d.category, d.source, d.reason, now)
             }
         }
@@ -217,7 +216,7 @@ class Ingest(
 
     companion object {
         private const val MIGRATIONS = "migrations"
-        private const val FINANCE_BACKFILL = "finance_backfill_v2_done"
+        private const val FINANCE_BACKFILL = "sender_id_v3_done"
 
         fun isIncomingType(type: Int) = type == Sms.MESSAGE_TYPE_INBOX
     }

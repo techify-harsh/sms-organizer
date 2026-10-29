@@ -78,7 +78,7 @@ fun SearchScreen(vm: SearchViewModel, onBack: () -> Unit, onOpenThread: (String)
                         items(r.threads, key = { "t-" + it.senderFamily }) { t ->
                             SelectableThreadRow(
                                 name = t.displayName, family = t.senderFamily, snippet = t.snippet,
-                                stamp = TimeText.rowStamp(t.lastMessageAt), unread = t.unreadCount, pinned = t.pinned, muted = t.muted,
+                                stamp = TimeText.rowStamp(t.lastMessageAt), unread = t.unreadCount, pinned = t.pinned, muted = t.muted, lastMessageAt = t.lastMessageAt,
                                 onClick = { onOpenThread(t.senderFamily) }, onLongClick = {},
                             )
                         }

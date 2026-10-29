@@ -31,7 +31,7 @@ class F02OtpTest {
         assertEquals("884421", result.message.otpCode)
 
         h.selectTab("Updates")
-        h.openThread("TSTOTP")
+        h.openThread("VM-TSTOTP-S")
         h.waitForDescription("Copy OTP 8 8 4 4 2 1")
         // A band across the bubble, big enough to hit: at least 48dp tall.
         val band = h.button("Copy OTP 8 8 4 4 2 1").fetchSemanticsNode().size

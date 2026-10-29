@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ThreadMeta::class, MessageMeta::class, MessageFts::class, SenderRule::class, Reminder::class, ScheduledSms::class, QuickReply::class, BackupRecord::class, BinnedSms::class, FinanceEvent::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

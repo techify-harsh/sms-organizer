@@ -132,7 +132,7 @@ class InboxViewModel : ViewModel() {
 
     private fun io(block: suspend () -> Unit) = viewModelScope.launch(Dispatchers.IO) { block() }
 
-    /** Several provider threads (VM-HDFCBK, AD-HDFCBK) show as one row per sender family. */
+    /** One row per sender family: an exact sender ID, or one number however it was written (several provider threads). */
     companion object {
         fun groupByFamily(threads: List<ThreadMeta>): List<ThreadRowUi> =
             threads.groupBy { it.senderFamily }.map { (family, group) ->

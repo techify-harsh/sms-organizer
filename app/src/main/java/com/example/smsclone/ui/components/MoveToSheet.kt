@@ -27,22 +27,30 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectableGroup
 import com.example.smsclone.R
 import com.example.smsclone.data.db.Category
+import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.domain.Classifier
 import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.AppType
 import com.example.smsclone.ui.theme.Space
 
-/** S19: pick one of the other categories, choose whether future messages follow. */
+/**
+ * S19: pick one of the other categories, choose whether future messages follow. Transactions is left out when none of
+ * [families] has an operator code; when the caller does not say ([families] null), it carries a hint instead, and
+ * ThreadActions.move skips those chats.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveToSheet(
     count: Int,
     currentCategory: String?,
     onDismiss: () -> Unit,
+    families: List<String>? = null,
     onMove: (category: String, moveFuture: Boolean) -> Unit,
 ) {
     val c = AppTheme.colors
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val options = Category.ALL.filter { it != currentCategory }
+    val closed = families != null && families.none { Classifier.allowed(Category.FINANCE, SenderNormalizer.normalize(it)) }
+    val options = Category.ALL.filter { it != currentCategory && !(closed && it == Category.FINANCE) }
     var chosen by remember { mutableStateOf(options.first()) }
     var moveFuture by remember { mutableStateOf(true) }
 
@@ -55,7 +63,11 @@ fun MoveToSheet(
             Column(Modifier.selectableGroup()) {
                 options.forEach { cat ->
                     RadioRow(label = categoryLabel(cat), selected = chosen == cat, onSelect = { chosen = cat })
+                    if (cat == Category.FINANCE && families == null) {
+                        Text(stringResource(R.string.move_no_transactions), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(start = Space.xl))
+                    }
                 }
+                if (closed) Text(stringResource(R.string.why_no_transactions), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(top = Space.xs))
             }
             Spacer(Modifier.height(Space.sm))
             SettingsToggleRow(

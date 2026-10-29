@@ -48,6 +48,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -92,11 +94,15 @@ fun SelectableThreadRow(
     onLongClick: () -> Unit,
     /** False when a wrapper reads the touches itself (hold-to-swipe); the row then keeps only the a11y actions. */
     handleTouches: Boolean = true,
+    /** The newest message's time: a chat that has been quiet since before July 2025 gets no trust tag. */
+    lastMessageAt: Long? = null,
 ) {
     val c = AppTheme.colors
     val isUnread = unread > 0
+    val trust = remember(family, name, snippet, lastMessageAt) { TrustText.forChat(family, name, snippet, lastMessageAt) }
+    val tag = TrustText.tag(LocalContext.current.resources, trust)
     val description = buildString {
-        append(name); append(", "); append(snippet); append(", "); append(stamp)
+        append(name); tag?.let { append(", "); append(it) }; append(", "); append(snippet); append(", "); append(stamp)
         if (isUnread) append(", $unread unread")
         if (pinned) append(", pinned")
         if (muted) append(", muted")
@@ -122,7 +128,13 @@ fun SelectableThreadRow(
             Avatar(name, family, selected = selected)
             Spacer(Modifier.width(Space.sm))
             Column(Modifier.weight(1f)) {
-                Text(name, style = AppType.md, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = AppType.md, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (tag != null) {
+                        Spacer(Modifier.width(Space.xs))
+                        TrustTag(trust)
+                    }
+                }
                 Spacer(Modifier.height(2.dp))
                 Text(snippet, style = AppType.base, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (isUnread) c.text else c.textMuted)
             }

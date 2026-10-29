@@ -8,6 +8,7 @@ import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.FinanceEvent
 import com.example.smsclone.data.sms.ProviderSms
 import com.example.smsclone.data.sms.SenderNormalizer
+import com.example.smsclone.domain.SenderTrust
 
 /**
  * Keeps finance_events in step with the inbox: one row per bank SMS that the parser understood (or kept as unparsed).
@@ -20,16 +21,22 @@ class Finance(private val context: Context, private val db: AppDatabase) {
     }
 
     /** A new (or replaced) message: keep, replace or drop its row, and return it. Never throws into Ingest. */
-    suspend fun record(sms: ProviderSms, family: String): FinanceEvent? {
+    suspend fun record(sms: ProviderSms, sender: SenderNormalizer.Sender): FinanceEvent? {
         if (!sms.incoming) return null
         return try {
-            val out = parser.parse(sms.id, family, sms.body, sms.date)
-            if (out.event != null) db.finance().upsert(out.event) else db.finance().delete(sms.id)
-            out.event
+            val event = read(sms, sender)
+            if (event != null) db.finance().upsert(event) else db.finance().delete(sms.id)
+            event
         } catch (e: Exception) {
             Log.w(TAG, "finance parse failed for ${sms.id}", e)
             null
         }
+    }
+
+    /** The parsed row, keyed to the sender's chat so the Finance page opens the right one. */
+    private fun read(sms: ProviderSms, sender: SenderNormalizer.Sender): FinanceEvent? {
+        val header = headerFor(sms.address, sms.date) ?: return null
+        return parser.parse(sms.id, header, sms.body, sms.date).event?.copy(senderFamily = sender.family)
     }
 
     /** "HDFC XX8045", "HDFC PayZapp" or "HDFC": the same name the Finance page gives the account. */
@@ -52,8 +59,7 @@ class Finance(private val context: Context, private val db: AppDatabase) {
         val version = parser.rules.version
         if (!force && prefs.getInt(RULES_VERSION, -1) == version) return false
         val events = all.asSequence().filter { it.incoming }.mapNotNull { sms ->
-            val family = SenderNormalizer.normalize(sms.address).family
-            runCatching { parser.parse(sms.id, family, sms.body, sms.date).event }.getOrNull()
+            runCatching { read(sms, SenderNormalizer.normalize(sms.address)) }.getOrNull()
         }.toList()
         db.withTransaction {
             db.finance().deleteAll()
@@ -65,6 +71,18 @@ class Finance(private val context: Context, private val db: AppDatabase) {
     }
 
     companion object {
+        /**
+         * The header Finance reads a message under, or null when it must not read it at all: only a registered ID
+         * (operator code, -S/-T or no suffix) with no look-alike or odd-suffix flag. "HDFCBK-S" without an operator
+         * code never moves a balance, whatever it says.
+         */
+        fun headerFor(address: String, date: Long): String? {
+            val sender = SenderNormalizer.normalize(address)
+            if (!sender.registered || sender.headerSuffix == 'P' || sender.headerSuffix == 'G') return null
+            if (SenderTrust.assess(address, date = date).level != SenderTrust.Level.NONE) return null
+            return sender.header
+        }
+
         private const val TAG = "Finance"
         private const val MIGRATIONS = "migrations"
         private const val RULES_VERSION = "finance_rules_version"

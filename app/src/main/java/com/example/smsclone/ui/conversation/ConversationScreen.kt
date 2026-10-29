@@ -61,12 +61,15 @@ import com.example.smsclone.ui.components.DateSeparator
 import com.example.smsclone.ui.components.EmptyState
 import com.example.smsclone.ui.components.HeaderIcon
 import com.example.smsclone.ui.components.MessageBubble
+import com.example.smsclone.ui.components.TrustBanner
+import com.example.smsclone.ui.components.TrustLine
 import com.example.smsclone.ui.components.MoveToSheet
 import com.example.smsclone.ui.components.SelectionHeader
 import com.example.smsclone.ui.components.SubHeader
 import com.example.smsclone.ui.inbox.ConfirmDialog
 import com.example.smsclone.ui.theme.AppTheme
 import com.example.smsclone.ui.theme.AppType
+import com.example.smsclone.ui.theme.Size
 import com.example.smsclone.ui.theme.Space
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -231,6 +234,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg)) {
+            if (ui.loaded && !selecting) TrustBanner(ui.trust, ui.address)
             if (ui.promoSuggestion > 0 && !selecting) {
                 Banner(
                     text = stringResource(R.string.banner_promo_suggestion).format(ui.promoSuggestion),
@@ -253,28 +257,32 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         item(key = "day-$day") { DateSeparator(TimeText.dayLabel(context, m.date)) }
                     }
                     item(key = m.smsId) {
-                        MessageBubble(
-                            body = m.body,
-                            stamp = listOfNotNull(
-                                "${TimeText.clock(m.date)}   ${if (m.outgoing) "" else ui.address}".trimEnd(),
-                                Sims.numberFor(sims, m.subId)?.let { stringResource(R.string.sim_label, it) },
-                            ).joinToString(" · "),
-                            outgoing = m.outgoing,
-                            failed = m.failed,
-                            pending = m.pending,
-                            delivery = m.delivery,
-                            otpCode = m.otpCode,
-                            starred = m.starred,
-                            selected = m.smsId in selected,
-                            highlighted = m.smsId == highlighted,
-                            onCopyCode = { code ->
-                                vm.copyCode(code)
-                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
-                            },
-                            onRetry = { vm.retry(m) },
-                            onClick = { if (selecting) vm.toggle(m.smsId) },
-                            onLongClick = { vm.toggle(m.smsId) },
-                        )
+                        Column {
+                            MessageBubble(
+                                body = m.body,
+                                stamp = listOfNotNull(
+                                    // Every incoming message carries its full sender ID; a number shows as the chat's number.
+                                    "${TimeText.clock(m.date)}   ${if (m.outgoing) "" else if (ui.isPhone) ui.address else m.address}".trimEnd(),
+                                    Sims.numberFor(sims, m.subId)?.let { stringResource(R.string.sim_label, it) },
+                                ).joinToString(" · "),
+                                outgoing = m.outgoing,
+                                failed = m.failed,
+                                pending = m.pending,
+                                delivery = m.delivery,
+                                otpCode = m.otpCode,
+                                starred = m.starred,
+                                selected = m.smsId in selected,
+                                highlighted = m.smsId == highlighted,
+                                onCopyCode = { code ->
+                                    vm.copyCode(code)
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
+                                },
+                                onRetry = { vm.retry(m) },
+                                onClick = { if (selecting) vm.toggle(m.smsId) },
+                                onLongClick = { vm.toggle(m.smsId) },
+                            )
+                            m.trust?.let { TrustLine(it, m.address, Modifier.padding(horizontal = Size.gutter)) }
+                        }
                     }
                 }
                 scheduled.forEach { row ->
@@ -344,7 +352,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         )
     }
     if (moveSheet) {
-        MoveToSheet(count = 1, currentCategory = ui.category.ifBlank { null }, onDismiss = { moveSheet = false }) { cat, future ->
+        MoveToSheet(count = 1, currentCategory = ui.category.ifBlank { null }, onDismiss = { moveSheet = false }, families = listOf(ui.family)) { cat, future ->
             moveSheet = false; vm.move(cat, future)
         }
     }

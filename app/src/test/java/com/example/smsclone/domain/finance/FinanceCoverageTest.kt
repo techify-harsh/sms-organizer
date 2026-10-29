@@ -1,6 +1,5 @@
 package com.example.smsclone.domain.finance
 
-import com.example.smsclone.data.sms.SenderNormalizer
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -30,7 +29,8 @@ class FinanceCoverageTest {
         File(path!!).forEachLine { line ->
             if (line.isBlank()) return@forEachLine
             val o = JSONObject(line)
-            val family = SenderNormalizer.normalize(o.getString("address")).family
+            // What the app reads it under: the header of a registered ID, or nothing (0.3).
+            val family = Finance.headerFor(o.getString("address"), o.getLong("date")) ?: return@forEachLine
             val out = parser.parse(o.optLong("id"), family, o.getString("body"), o.getLong("date"))
             if (!parser.isMoneySender(family)) return@forEachLine
             out.event?.let { events += it }

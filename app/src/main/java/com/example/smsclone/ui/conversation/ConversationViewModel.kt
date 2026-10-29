@@ -13,6 +13,7 @@ import com.example.smsclone.data.db.ThreadMeta
 import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.domain.Classifier
+import com.example.smsclone.domain.SenderTrust
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,10 @@ data class MessageUi(
     val starred: Boolean,
     val delivery: String? = null,
     val subId: Int = -1,
+    /** The sender ID this one message came from, exactly as received. */
+    val address: String = "",
+    /** This message's own warning (an OTP, link or bank wording from an unverified sender, an odd suffix), when the chat's banner does not already say it. */
+    val trust: SenderTrust.Verdict? = null,
 )
 
 data class ConversationUi(
@@ -52,6 +57,8 @@ data class ConversationUi(
     val messages: List<MessageUi> = emptyList(),
     /** How many incoming messages read like offers, when the "Move to Offers" banner should show; 0 otherwise. */
     val promoSuggestion: Int = 0,
+    /** What the sender ID alone says (look-alike, no operator code), for the band under the header. */
+    val trust: SenderTrust.Verdict = SenderTrust.Verdict(SenderTrust.Level.NONE),
     val loaded: Boolean = false,
 )
 
@@ -147,8 +154,12 @@ class ConversationViewModel(val family: String) : ViewModel() {
     private fun build(threads: List<ThreadMeta>, metas: Map<Long, MessageMeta>): ConversationUi {
         val latest = threads.maxByOrNull { it.lastMessageAt }
         val sender = SenderNormalizer.normalize(latest?.address ?: family)
+        val name = latest?.displayName ?: SenderNormalizer.displayPhone(family)
+        val isContact = sender.isPhone && name != SenderNormalizer.displayPhone(family)
+        val chatTrust = SenderTrust.assess(latest?.address ?: family, date = latest?.lastMessageAt, isContact = isContact)
         val rows = store.forThreads(threads.map { it.threadId }).map { sms ->
             val meta = metas[sms.id]
+            val own = if (sms.incoming) SenderTrust.assess(sms.address, sms.body, sms.date, isContact) else null
             MessageUi(
                 smsId = sms.id,
                 body = sms.body,
@@ -160,10 +171,12 @@ class ConversationViewModel(val family: String) : ViewModel() {
                 starred = meta?.starred ?: false,
                 delivery = meta?.delivery,
                 subId = sms.subId,
+                address = sms.address.trim(),
+                trust = own?.takeIf { it.level != SenderTrust.Level.NONE && it.reason != chatTrust.reason },
             )
         }
         return ConversationUi(
-            displayName = latest?.displayName ?: SenderNormalizer.displayPhone(family),
+            displayName = name,
             family = family,
             isPhone = sender.isPhone,
             address = if (sender.isPhone) sender.family else (latest?.address ?: family),
@@ -178,6 +191,7 @@ class ConversationViewModel(val family: String) : ViewModel() {
             promoSuggestion = Classifier.promoSuggestionCount(
                 sender, latest?.category ?: "", latest?.categorySource ?: "", rows.filter { !it.outgoing }.map { it.body },
             ),
+            trust = chatTrust,
             loaded = true,
         )
     }

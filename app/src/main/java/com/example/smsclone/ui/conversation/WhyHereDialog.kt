@@ -49,8 +49,7 @@ private fun explanation(category: String, source: String, reason: String?): Stri
     CategorySource.KEYWORD -> when {
         reason == null -> stringResource(R.string.why_keyword_unknown).format(categoryName(category))
         category == Category.FINANCE && reason.startsWith(Classifier.SENDER_REASON) ->
-            stringResource(R.string.why_finance_sender).format(reason.removePrefix(Classifier.SENDER_REASON))
-        category == Category.FINANCE -> stringResource(R.string.why_finance_words).format(reason)
+            stringResource(R.string.why_money_sender).format(reason.removePrefix(Classifier.SENDER_REASON))
         category == Category.PROMOTIONS -> stringResource(R.string.why_keyword_promo).format(reason)
         else -> stringResource(R.string.why_keyword_transaction).format(reason)
     }

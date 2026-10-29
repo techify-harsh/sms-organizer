@@ -10,8 +10,10 @@ import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.BackupRecord
 import com.example.smsclone.data.db.ReminderType
 import com.example.smsclone.data.settings.Settings
+import com.example.smsclone.data.sms.LegacyFamily
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
+import com.example.smsclone.domain.Classifier
 import com.example.smsclone.domain.Ingest
 import com.example.smsclone.domain.reminders.Reminders
 import org.json.JSONArray
@@ -49,7 +51,7 @@ class Backup(
     suspend fun export(out: OutputStream): Summary {
         val root = JSONObject()
         root.put("format", "inbox-clone-backup")
-        root.put("version", 1)
+        root.put("version", 2) // 2: chats keyed by the exact sender ID (0.3)
         root.put("createdAt", System.currentTimeMillis())
         val messages = JSONArray()
         for (m in store.all()) {
@@ -154,11 +156,20 @@ class Backup(
         ingest.fullSync()
         val threads = root.optJSONArray("threads") ?: JSONArray()
         val now = System.currentTimeMillis()
+        // A version-1 backup (0.2) keyed chats by header: "HDFCBK" stands for every chat that header split into.
+        val legacy = root.optInt("version", 1) < 2
+        val split: Map<String, List<String>> = if (!legacy) emptyMap() else
+            db.threads().all().groupBy({ LegacyFamily.of(it.address) }, { it.senderFamily }).mapValues { it.value.distinct() }
         for (i in 0 until threads.length()) {
             val t = threads.getJSONObject(i)
             val family = t.optString("family"); if (family.isBlank()) continue
-            val fams = listOf(family)
-            if (t.optString("categorySource") == "user") db.threads().setCategory(fams, t.optString("category", "personal"), "user", t.optString("categoryReason").ifBlank { now.toString() }, now)
+            val fams = if (legacy) split[family].orEmpty() else listOf(family)
+            if (fams.isEmpty()) continue
+            if (t.optString("categorySource") == "user") {
+                val category = t.optString("category", "personal")
+                val allowed = fams.filter { Classifier.allowed(category, SenderNormalizer.normalize(it)) }
+                if (allowed.isNotEmpty()) db.threads().setCategory(allowed, category, "user", t.optString("categoryReason").ifBlank { now.toString() }, now)
+            }
             if (t.optBoolean("pinned")) db.threads().setPinned(fams, true, now)
             if (t.optBoolean("muted")) db.threads().setMuted(fams, true, now)
             if (t.optBoolean("blocked")) db.threads().setBlocked(fams, true, now)
@@ -167,7 +178,9 @@ class Backup(
         val rules = root.optJSONArray("rules") ?: JSONArray()
         for (i in 0 until rules.length()) {
             val r = rules.getJSONObject(i)
-            db.rules().upsert(com.example.smsclone.data.db.SenderRule(pattern = r.optString("pattern"), matchType = r.optString("matchType", "family"), category = r.optString("category", "personal"), moveFuture = r.optBoolean("moveFuture", true), createdBy = "user", createdAt = now))
+            val rule = com.example.smsclone.data.db.SenderRule(pattern = r.optString("pattern"), matchType = r.optString("matchType", "family"), category = r.optString("category", "personal"), moveFuture = r.optBoolean("moveFuture", true), createdBy = "user", createdAt = now)
+            val upgraded = if (legacy) LegacyFamily.upgradeRule(rule, split[rule.pattern].orEmpty()) else listOf(rule)
+            upgraded.forEach { db.rules().upsert(it) }
         }
         val qr = root.optJSONArray("quickReplies")
         if (qr != null && qr.length() > 0) {

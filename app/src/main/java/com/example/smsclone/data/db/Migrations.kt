@@ -2,9 +2,11 @@ package com.example.smsclone.data.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.smsclone.data.sms.LegacyFamily
+import com.example.smsclone.data.sms.SenderNormalizer
 
 /**
- * Room's own history, one step per version. Every step only adds, so pins, moves, stars, archive and block
+ * Room's own history, one step per version. Every step only adds (v8 rewrites sender keys in place), so pins, moves, stars, archive and block
  * flags (which live only here, not in the SMS provider) survive an update. The SQL is copied from the
  * exported schemas in app/schemas; MigrationTest checks each step against them.
  */
@@ -85,5 +87,79 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7)
+    /**
+     * v8, one chat per exact sender ID (Harsh, 29 Oct 2026). No table changes: every row that names a sender family gets
+     * the new key, computed from its own address. Pins, mutes, archive, block and moves live on the thread rows and stay
+     * on them, so a 0.2 chat "HDFCBK" that was pinned becomes several pinned chats (JM-HDFCBK-S, VM-HDFCBK-T…). Two
+     * things are deliberately not carried: a move to Transactions on a chat without an operator code (it goes back to
+     * the app's own sorting), and 0.2 rules on a header family, which become "header" rules for registered IDs only.
+     */
+    val M7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            val splitInto = HashMap<String, MutableSet<String>>()
+            val threads = mutableListOf<Rekeyed>()
+            db.query("select threadId, senderFamily, address, displayName, category, categorySource from threads_meta").use { c ->
+                while (c.moveToNext()) {
+                    val address = c.getString(2)
+                    val sender = SenderNormalizer.normalize(address)
+                    splitInto.getOrPut(c.getString(1)) { linkedSetOf() } += sender.family
+                    val name = if (sender.isPhone || SenderNormalizer.isGroup(sender.family)) c.getString(3) else address.trim()
+                    val unmove = c.getString(4) == Category.FINANCE && c.getString(5) == CategorySource.USER && !sender.registered
+                    threads += Rekeyed(c.getLong(0), sender.family, name, unmove)
+                }
+            }
+            for ((id, family, name, unmove) in threads) {
+                db.execSQL("update threads_meta set senderFamily = ?, displayName = ? where threadId = ?", arrayOf(family, name, id))
+                if (unmove) {
+                    db.execSQL(
+                        "update threads_meta set category = ?, categorySource = ?, categoryReason = null where threadId = ?",
+                        arrayOf(Category.TRANSACTIONS, CategorySource.DEFAULT, id),
+                    )
+                }
+            }
+
+            val rules = mutableListOf<SenderRule>()
+            db.query("select id, pattern, matchType, category, moveFuture, createdBy, createdAt from sender_rules where createdBy = 'user' and matchType = 'family'").use { c ->
+                while (c.moveToNext()) {
+                    rules += SenderRule(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4) != 0, c.getString(5), c.getLong(6))
+                }
+            }
+            for (rule in rules) {
+                val upgraded = LegacyFamily.upgradeRule(rule, splitInto[rule.pattern].orEmpty())
+                if (upgraded == listOf(rule)) continue
+                db.execSQL("delete from sender_rules where id = ?", arrayOf(rule.id))
+                for (r in upgraded) {
+                    db.execSQL(
+                        "insert or replace into sender_rules (pattern, matchType, category, moveFuture, createdBy, createdAt) values (?, ?, ?, ?, ?, ?)",
+                        arrayOf(r.pattern, r.matchType, r.category, if (r.moveFuture) 1 else 0, r.createdBy, r.createdAt),
+                    )
+                }
+            }
+
+            rekey(db, "select f.smsId, m.address from finance_events f join messages_meta m on m.smsId = f.smsId", "update finance_events set senderFamily = ? where smsId = ?")
+            rekey(db, "select r.id, m.address from reminders r join messages_meta m on m.smsId = r.sourceSmsId", "update reminders set sourceFamily = ? where id = ?")
+            rekey(db, "select id, address from scheduled_sms", "update scheduled_sms set senderFamily = ? where id = ?")
+            val bin = mutableListOf<Triple<Long, String, Boolean>>()
+            db.query("select id, address from bin").use { c ->
+                while (c.moveToNext()) bin += Triple(c.getLong(0), c.getString(1), SenderNormalizer.normalize(c.getString(1)).isPhone)
+            }
+            for ((id, address, phone) in bin) {
+                val family = SenderNormalizer.normalize(address).family
+                if (phone) db.execSQL("update bin set senderFamily = ? where id = ?", arrayOf(family, id))
+                else db.execSQL("update bin set senderFamily = ?, displayName = ? where id = ?", arrayOf(family, address.trim(), id))
+            }
+        }
+
+        /** [select] yields (row id, address); each row gets the key of its address. */
+        private fun rekey(db: SupportSQLiteDatabase, select: String, update: String) {
+            val rows = mutableListOf<Pair<Long, String>>()
+            db.query(select).use { c -> while (c.moveToNext()) rows += c.getLong(0) to SenderNormalizer.normalize(c.getString(1)).family }
+            for ((id, family) in rows) db.execSQL(update, arrayOf(family, id))
+        }
+    }
+
+    /** [unmove]: a move to Transactions that a chat without an operator code may no longer keep. */
+    private data class Rekeyed(val threadId: Long, val family: String, val displayName: String, val unmove: Boolean)
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8)
 }

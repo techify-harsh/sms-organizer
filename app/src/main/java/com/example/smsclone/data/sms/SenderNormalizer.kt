@@ -1,33 +1,78 @@
 package com.example.smsclone.data.sms
 
 /**
- * Collapses the many ways one sender shows up into one family key.
- *  "VM-HDFCBK", "AD-HDFCBK-S", "hdfcbk"  -> family "HDFCBK", header suffix "S"
- *  "9876543210", "09876543210", "+91 98765 43210" -> family "+919876543210"
+ * One chat per exact sender ID (Harsh, 29 Oct 2026): the key is the address as received, so "JM-HDFCBK-S",
+ * "VM-HDFCBK-T", "HDFCBK-S" and "hdfcbk" are four chats, and an ID without an operator code can never join a bank's.
+ * Phone numbers are the one exception: "9876543210", "09876543210", "+91 98765 43210" -> "+919876543210".
+ * [Sender.kind] says what the ID is under the TRAI rules (replica/truecaller-research.md §6.3a).
  */
 object SenderNormalizer {
 
-    data class Sender(val family: String, val isPhone: Boolean, val headerSuffix: Char?)
+    enum class Kind {
+        /** A mobile or landline number, Indian or foreign. */
+        PHONE,
+        /** 3–9 digits that are not a mobile number: 1909, 121, the 5NNNN codes international senders get. */
+        SHORT_CODE,
+        /**
+         * Operator prefix, a 3–6 character (or 3–8 digit) header, an optional -P/-S/-T/-G: "JM-HDFCBK-S", "AD-AxisBk",
+         * "JM-JioPay-S". The header's case carries no identity (TRAI, Feb 2023), and real banks use lower case.
+         */
+        REGISTERED,
+        /** Looks prefixed but breaks the header rules: "AX-ICICIBNK", "VM-HDFC-BANK", "jm-hdfcbk-s" (operators write the prefix in capitals). */
+        MALFORMED,
+        /** Letters with no operator prefix: "HDFCBK", "HDFCBK-S". No legitimate domestic route gives these. */
+        UNPREFIXED,
+        /** Any character outside printable ASCII: a Cyrillic "В", a full-width letter, a zero-width space. */
+        NON_ASCII,
+        GROUP,
+    }
 
-    // TRAI header: 2-letter operator/circle code, hyphen, 3–11 char brand header, optional -P/-S/-T/-G suffix
-    private val traiHeader = Regex("^([A-Z]{2})-([A-Z0-9]{3,11})(?:-([PSTG]))?$", RegexOption.IGNORE_CASE)
-    private val suffixOnly = Regex("^([A-Z0-9]{3,11})-([PSTG])$", RegexOption.IGNORE_CASE)
+    /**
+     * [family] is the chat key, case and all. [header] (upper-cased) and [headerSuffix] are set only for [Kind.REGISTERED]: an unprefixed
+     * "HDFCBK-S" has no header, because no operator vouched for it.
+     */
+    data class Sender(
+        val family: String,
+        val isPhone: Boolean,
+        val headerSuffix: Char?,
+        val kind: Kind = if (isPhone) Kind.PHONE else Kind.UNPREFIXED,
+        val header: String? = null,
+    ) {
+        val registered: Boolean get() = kind == Kind.REGISTERED
+    }
+
+    // TRAI header (TCCCPR 2018 CoP): 2-letter operator/circle code in capitals, a 3–6 character header (letters in any case;
+    // a few real ones carry a digit, e.g. "INT3EE") or 3–8 digits, optional -P/-S/-T/-G. Harsh's inbox, 29 Oct 2026.
+    private val traiHeader = Regex("^([A-Z]{2})-([A-Za-z0-9]{3,6}|[0-9]{3,8})(?:-([PSTG]))?$")
+    private val prefixedShape = Regex("^[A-Za-z]{2}-.+")
     private val phoneChars = Regex("^[+]?[0-9 ()\\-]{5,20}$")
+    private val shortDigits = Regex("^[0-9]{3,4}$")
+    private const val BIDI_MARKS = "‎‏‪‫‬‭‮⁦⁧⁨⁩"
 
     fun normalize(raw: String): Sender {
         val address = raw.trim()
-        if (',' in address) return Sender(groupFamily(address.split(',')), false, null)
-        traiHeader.matchEntire(address)?.let { m ->
-            return Sender(m.groupValues[2].uppercase(), false, m.groupValues[3].firstOrNull()?.uppercaseChar())
-        }
-        suffixOnly.matchEntire(address)?.let { m ->
-            return Sender(m.groupValues[1].uppercase(), false, m.groupValues[2].first().uppercaseChar())
+        if (',' in address) return Sender(groupFamily(address.split(',')), false, null, Kind.GROUP)
+        if (address.any { it.code !in 0x20..0x7E }) {
+            // A number pasted from contacts can carry direction marks; it is still that number. Letters with them are not.
+            val bare = address.filterNot { it in BIDI_MARKS }
+            if (bare != address && phoneChars.matches(bare)) return normalize(bare)
+            return Sender(alnumKey(address), false, null, Kind.NON_ASCII)
         }
         if (phoneChars.matches(address)) {
-            return Sender(e164(address), true, null)
+            val digits = address.count { it.isDigit() }
+            val kind = if (!address.startsWith("+") && digits in 3..9) Kind.SHORT_CODE else Kind.PHONE
+            return Sender(e164(address), true, null, kind)
         }
-        return Sender(address.uppercase(), false, null)
+        if (shortDigits.matches(address)) return Sender(address, false, null, Kind.SHORT_CODE)
+        traiHeader.matchEntire(address)?.let { m ->
+            return Sender(address, false, m.groupValues[3].firstOrNull(), Kind.REGISTERED, m.groupValues[2].uppercase())
+        }
+        if (prefixedShape.matches(address)) return Sender(alnumKey(address), false, null, Kind.MALFORMED)
+        return Sender(alnumKey(address), false, null, Kind.UNPREFIXED)
     }
+
+    /** The address as received; only a sender that names itself like a group key ("grp:…") is set apart. */
+    private fun alnumKey(address: String) = if (address.startsWith(GROUP_PREFIX, ignoreCase = true)) "id:$address" else address
 
     /** India-first E.164: 10 digits -> +91, 0 + 10 digits -> +91, 91 + 10 digits -> +91…; else keep digits with leading +. */
     fun e164(raw: String): String {

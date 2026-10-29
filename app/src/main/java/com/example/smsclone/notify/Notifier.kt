@@ -32,6 +32,7 @@ import com.example.smsclone.domain.parse.Extractors
 import com.example.smsclone.receivers.NotificationActionReceiver
 import com.example.smsclone.ui.MainActivity
 import com.example.smsclone.ui.TimeText
+import com.example.smsclone.ui.components.TrustText
 import com.example.smsclone.ui.theme.LightTokens
 
 class Notifier(private val context: Context) {
@@ -44,46 +45,60 @@ class Notifier(private val context: Context) {
         val otp = result.message.otpCode
         // An OTP keeps its own slot, as in the original: the bank's debit SMS that follows seconds later must not replace it.
         val id = if (otp != null) otpIdFor(thread.senderFamily) else idFor(thread.senderFamily)
-        val card = result.reminder?.takeIf { it.status == com.example.smsclone.data.db.ReminderStatus.ACTIVE }
+        val trust = result.trust
+        // A red sender never gets a bank's summary: no amount, no bill card, no Pay.
+        val card = result.reminder?.takeIf { it.status == com.example.smsclone.data.db.ReminderStatus.ACTIVE && !trust.red }
         val bill = card?.takeIf { it.type == ReminderType.BILL }
         val other = card?.takeIf { it.type != ReminderType.BILL }
+        val warning = TrustText.long(context.resources, trust, sms.address)
 
         val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id, sms.id))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setWhen(sms.date)
             .setShowWhen(true)
+        // Grey and amber ride in the header line; red gets its own lines below.
+        if (!trust.red) TrustText.tag(context.resources, trust)?.let { builder.setSubText(it) }
 
         when {
             otp != null -> {
                 // One row like the original: the code, "OTP from JM-HDFCBK-S" (the full sender id) under it, Copy and Delete inside the view.
                 // No expanded form and no system actions, which would only repeat the two buttons.
                 val from = context.getString(R.string.notif_otp_from, sms.address)
+                val tag = TrustText.tag(context.resources, trust)?.takeIf { trust.red }
                 val row = RemoteViews(context.packageName, R.layout.notification_otp).apply {
                     setTextViewText(R.id.otp_code, otp)
                     setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, otp.toCharArray().joinToString(" ")))
-                    setTextViewText(R.id.otp_from, from)
+                    setTextViewText(R.id.otp_from, if (tag != null) red("$tag · ").append(from) else from)
                     setOnClickPendingIntent(R.id.otp_copy, broadcast(NotificationActionReceiver.ACTION_COPY, thread, id, 1) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
                     setOnClickPendingIntent(R.id.otp_delete, broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
                 }
                 builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                     .setCustomContentView(row)
                     .setContentTitle(context.getString(R.string.notif_otp_title, otp))
-                    .setContentText(from)
+                    .setContentText(if (trust.red && warning != null) "$from. $warning" else from)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setChannelId(CHANNEL_TRANSACTIONS)
+            }
+            trust.red && warning != null -> {
+                // One look tells: the exact ID, then why it is not what it seems, then the SMS.
+                builder.setStyle(NotificationCompat.BigTextStyle().bigText(red(warning).append("\n").append(sms.body)))
+                    .setContentTitle(sms.address.trim())
+                    .setContentText(red(warning))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                addMessageActions(builder, thread, sms, id)
             }
             bill != null -> {
                 billContent(builder, bill, sms.address, sms.body, thread, id)
             }
             other != null -> {
-                reminderContent(builder, other, sms.body, thread, id)
+                reminderContent(builder, other, sms.body, thread, id, sms.address)
             }
             else -> {
                 val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
                 val me = Person.Builder().setName(context.getString(R.string.me)).setKey("me").build()
                 val money = result.finance?.takeIf { it.kind == FinanceKind.TXN && it.amountPaise != null && it.direction != null }
                 if (money != null) {
-                    moneyContent(builder, money, result.financeAccount ?: thread.displayName, sms.body)
+                    moneyContent(builder, money, sms.address, result.financeAccount, sms.body)
                 } else if (thread.category == Category.PERSONAL) {
                     personContent(builder, thread, sms.address, sms.body, id)
                 } else {
@@ -100,19 +115,29 @@ class Notifier(private val context: Context) {
                         .build()
                     builder.addAction(reply)
                 }
-                builder.addAction(
-                    NotificationCompat.Action.Builder(0, context.getString(R.string.action_delete), broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
-                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_DELETE).build(),
-                )
-                builder.addAction(
-                    NotificationCompat.Action.Builder(0, context.getString(R.string.action_mark_read), broadcast(NotificationActionReceiver.ACTION_MARK_READ, thread, id, 4))
-                        .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build(),
-                )
+                addMessageActions(builder, thread, sms, id)
                 builder.setPriority(if (thread.category == Category.PROMOTIONS) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             }
         }
         NotificationManagerCompat.from(context).notify(id, builder.build())
         return id
+    }
+
+    private fun addMessageActions(builder: NotificationCompat.Builder, thread: ThreadMeta, sms: com.example.smsclone.data.sms.ProviderSms, id: Int) {
+        builder.addAction(
+            NotificationCompat.Action.Builder(0, context.getString(R.string.action_delete), broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_DELETE).build(),
+        )
+        builder.addAction(
+            NotificationCompat.Action.Builder(0, context.getString(R.string.action_mark_read), broadcast(NotificationActionReceiver.ACTION_MARK_READ, thread, id, 4))
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build(),
+        )
+    }
+
+    /** Red, bold text for a fraud warning, in a notification that otherwise follows the shade's colours. */
+    private fun red(text: String) = SpannableStringBuilder(text).apply {
+        setSpan(ForegroundColorSpan(MONEY_OUT), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     /** The channel [notifyIncoming] posts on, for the health check. */
@@ -139,13 +164,15 @@ class Notifier(private val context: Context) {
     }
 
     /** Orders (S30c "Arriving"), appointments, events, travel and custom reminders. */
-    private fun reminderContent(builder: NotificationCompat.Builder, r: Reminder, body: String, thread: ThreadMeta, id: Int) {
+    /** On arrival ([address] set) the title is the sender ID and the card's summary goes under it; an alarm has only the card. */
+    private fun reminderContent(builder: NotificationCompat.Builder, r: Reminder, body: String, thread: ThreadMeta, id: Int, address: String? = null) {
         val whenLine = r.dueAt?.let { if (r.type == ReminderType.ORDER) context.getString(R.string.reminder_arriving, TimeText.dateLabel(context, it)) else TimeText.dateTime(it) }
         val title = if (r.type == ReminderType.CUSTOM) context.getString(R.string.notif_custom_title, r.title) else r.title
         val line2 = listOfNotNull(whenLine, r.subtitle).joinToString(" · ")
-        builder.setContentTitle(title)
-            .setContentText(line2)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isBlank()) line2 else "$line2\n$body"))
+        val summary = if (address != null) listOf(title, line2).filter { it.isNotBlank() }.joinToString(" · ") else line2
+        builder.setContentTitle(address?.trim() ?: title)
+            .setContentText(summary)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isBlank()) summary else "$summary\n$body"))
             .setChannelId(CHANNEL_REMINDERS)
         val url = r.actionUrl
         if (url != null) {
@@ -161,8 +188,8 @@ class Notifier(private val context: Context) {
     }
 
     /**
-     * A money SMS the way the original showed it: "- ₹30,300.90 TATAPAYMENTS" with the amount bold, red for money out
-     * and green for money in, then "From HDFC XX8045"; expanded, the full SMS under it. Custom views, because Android 16+
+     * A money SMS: the full sender ID on top (Harsh, 0.3), then "- ₹30,300.90 TATAPAYMENTS" with the amount bold, red for
+     * money out and green for money in, and the account "HDFC XX8045"; expanded, the full SMS under it. Custom views, because Android 16+
      * drops colour and bold from a standard title; the plain title and text still go on the builder for the lock screen,
      * the group summary and accessibility.
      */
@@ -197,7 +224,7 @@ class Notifier(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun moneyContent(builder: NotificationCompat.Builder, e: FinanceEvent, account: String, body: String) {
+    private fun moneyContent(builder: NotificationCompat.Builder, e: FinanceEvent, address: String, account: String?, body: String) {
         val debit = e.direction == "debit"
         val amount = (if (debit) "- " else "+ ") + Extractors.rupees(e.amountPaise ?: 0)
         val merchant = e.merchant?.takeIf { it.isNotBlank() }
@@ -207,21 +234,23 @@ class Notifier(private val context: Context) {
             merchant?.let { append(" ").append(it) }
         }
         val plainTitle = listOfNotNull(amount, merchant).joinToString(" ")
-        val from = context.getString(R.string.notif_money_from, account)
+        val sender = address.trim()
+        val from = account?.let { context.getString(R.string.notif_money_from, it) }
         val collapsed = RemoteViews(context.packageName, R.layout.notification_money).apply {
-            setTextViewText(R.id.money_title, title)
-            setTextViewText(R.id.money_from, from)
+            setTextViewText(R.id.money_sender, sender)
+            setTextViewText(R.id.money_title, if (account != null) SpannableStringBuilder(title).append(" · ").append(account) else title)
         }
         val expanded = RemoteViews(context.packageName, R.layout.notification_money_big).apply {
+            setTextViewText(R.id.money_sender, sender)
             setTextViewText(R.id.money_title, title)
-            setTextViewText(R.id.money_from, from)
+            if (from != null) setTextViewText(R.id.money_from, from) else setViewVisibility(R.id.money_from, View.GONE)
             setTextViewText(R.id.money_body, body)
         }
         builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)
-            .setContentTitle(plainTitle)
-            .setContentText(from)
+            .setContentTitle(sender)
+            .setContentText(listOfNotNull(plainTitle, account).joinToString(" · "))
     }
 
     /**

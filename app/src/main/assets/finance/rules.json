@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "about": "Bank SMS rules for the Finance tab. One rule per wording; first match wins, in file order per sender. Add a rule with at least one masked example (digits to 9, names generic), run FinanceRulesTest, then bump version so the app re-parses old SMS. Named groups: amount last4 merchant date bal os total min due dir. Macros: {AMT} {CUR} {NUM} {X} {DATE}.",
   "issuers": [
     {"id": "HDFC", "name": "HDFC", "senders": ["HDFCBK", "HDFCBN", "HDFCCC", "PAYZAP"]},

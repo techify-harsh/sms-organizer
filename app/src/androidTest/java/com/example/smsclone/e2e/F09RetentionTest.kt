@@ -36,7 +36,7 @@ class F09RetentionTest {
         runBlocking { Graph.settings.setDeleteOtpAfterDays(7) }
         val deleted = runBlocking { Retention.run() }
         assertEquals(1, deleted)
-        val left = h.providerRows("TSTRTN").map { it.id }.toSet()
+        val left = h.providerRows("VM-TSTRTN-S").map { it.id }.toSet()
         assertTrue(old.sms.id !in left)
         assertTrue(oldStarred.sms.id in left)
         assertTrue(fresh.sms.id in left)

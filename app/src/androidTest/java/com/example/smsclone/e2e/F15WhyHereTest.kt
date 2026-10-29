@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
 class F15WhyHereTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private lateinit var h: Harness
-    private val tag = (System.currentTimeMillis() / 1000 % 10_000).toString().padStart(4, '0')
+    // Letters only: a TRAI header is 3–6 letters, so "WHY1234" would read as a malformed ID (0.3).
+    private val tag = (System.currentTimeMillis() / 1000 % 1_000).toString().padStart(3, '0').map { 'A' + (it - '0') }.joinToString("")
 
     @Before fun setUp() { h = Harness(rule) }
     @After fun tearDown() { h.cleanup() }

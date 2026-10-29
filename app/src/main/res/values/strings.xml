@@ -319,14 +319,33 @@
     <string name="why_header_g">The sender ID ends in -G, which TRAI uses for government senders, so it goes to Updates.</string>
     <string name="why_keyword_promo">The message says “%1$s”, which usually means an offer, so it went to Offers.</string>
     <string name="why_keyword_transaction">It has some offer wording, but it also mentions “%1$s” with an amount or a code, which looks like a real transaction, so it stayed in Updates.</string>
-    <string name="why_finance_sender">%1$s is a bank, card, payments, investment or insurance sender, so its messages go to Transactions.</string>
-    <string name="why_finance_words">It mentions “%1$s” with an amount, which is money moving in or out of an account, so it went to Transactions.</string>
     <string name="why_keyword_unknown">The words in the message put it in %1$s.</string>
     <string name="why_user">You moved this chat here on %1$s. New messages from this sender follow your choice.</string>
     <string name="why_user_undated">You moved this chat here. New messages from this sender follow your choice.</string>
     <string name="why_default_phone">It came from a phone number. Chats with people stay in People unless you move them.</string>
     <string name="why_default_business">It came from a business sender ID with no promotion ending and no offer wording, so it went to Updates.</string>
     <string name="why_default_other">This is where messages from this sender land unless you move them.</string>
+    <string name="why_money_sender">%1$s is on the app’s list of bank sender IDs, with an operator code and a message-type code (-S or -T), so it goes to Transactions. Only the exact registered ID counts: a name that looks like a bank’s never does.</string>
+    <string name="why_no_transactions">Transactions takes only bank sender IDs on the app’s list. This sender has no operator code, so it can’t go there, even if you move it.</string>
+
+    <!-- Sender trust (research §6.3d). Tags fit beside the name on a row; the long lines go on the chat, each message and the notification. -->
+    <string name="trust_tag_grey">No operator code</string>
+    <string name="trust_tag_imitates">Imitates %1$s</string>
+    <string name="trust_tag_looks_like">Looks like %1$s</string>
+    <string name="trust_tag_suffix">Unusual ID</string>
+    <string name="trust_tag_bank">Bank wording, unverified</string>
+    <string name="trust_tag_otp">OTP, unverified sender</string>
+    <string name="trust_tag_link">Link, unverified sender</string>
+    <string name="trust_long_grey">No operator code: this is not a registered Indian sender. Real businesses send from IDs like JM-HDFCBK-S.</string>
+    <string name="trust_long_imitates">Not %1$s. Real %1$s messages come with an operator code, like JM-%2$s-S. This ID only copies the name.</string>
+    <string name="trust_long_looks_like">Registered sender, but it looks like %1$s and is not on the app’s bank list. Check before you act on it.</string>
+    <string name="trust_long_suffix">Unusual message-type code for %1$s. Its alerts normally end in -S or -T.</string>
+    <string name="trust_long_bank_number">Banks never send alerts from mobile numbers. Check your bank’s app before you return or pay any money.</string>
+    <string name="trust_long_bank_unregistered">Bank wording from a sender with no operator code. Real bank messages come from IDs like JM-HDFCBK-S.</string>
+    <string name="trust_long_otp_number">OTP from a phone number. Banks and real services send codes only from registered sender IDs. Never share it.</string>
+    <string name="trust_long_otp_unregistered">OTP from a sender with no operator code. Banks send codes only from registered IDs. Never share it.</string>
+    <string name="trust_long_link">Link from a sender with no operator code. Don’t open it unless you know who sent it.</string>
+    <string name="move_no_transactions">Transactions takes only bank sender IDs with an operator code</string>
 
     <!-- Milestone 4: could-haves -->
     <string name="settings_group">Group messaging</string>

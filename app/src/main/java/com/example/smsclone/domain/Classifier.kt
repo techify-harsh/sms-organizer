@@ -6,13 +6,13 @@ import com.example.smsclone.data.db.SenderRule
 import com.example.smsclone.data.sms.SenderNormalizer
 
 /**
- * Rules-based category decision. Precedence: user rule > TRAI -P suffix > phone number > Finance (a money sender, or
- * money wording with an amount) > other TRAI suffixes > keyword rules on alphanumeric headers > Updates by default.
+ * Rules-based category decision. Precedence: user rule > TRAI -P suffix > phone number > Transactions (a listed money
+ * sender's registered ID) > other TRAI suffixes > keyword rules on alphanumeric headers > Updates by default.
  * Returns the category and why, so Settings can explain it and replica-diff can measure it.
  */
 object Classifier {
 
-    /** Reason prefix when the sender itself is a bank or other money sender ("sender:HDFCBK"). */
+    /** Reason prefix when the sender is on the money list ("sender:JM-HDFCBK-S", the full ID). */
     const val SENDER_REASON = "sender:"
 
     /** A phone number whose incoming messages read like offers this many times gets the "Move to Offers" banner. */
@@ -34,15 +34,6 @@ object Classifier {
     )
     private val amount = Regex("(rs\\.?|inr|₹)\\s?[0-9][0-9,]*(\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE)
 
-    /** Sender IDs of banks, cards, payment apps, brokers, fund registrars and insurers. Any ID ending in BK or BNK counts too. */
-    private val financeSenders = setOf(
-        "SBIINB", "SBIPSG", "SBMSMS", "CBSSBI", "SBICRD", "SBIUPI", "ICICIB", "ICICIT", "AXISBN", "KOTAKB", "KOTAKM",
-        "YESBNK", "IDFCFB", "INDUSB", "INDUSL", "PNBSMS", "BOBTXN", "BOBSMS", "CANBNK", "UNIONB", "IOBCHN", "FEDBNK",
-        "RBLBNK", "AUBANK", "BANDHN", "CITIBK", "SCBANK", "HSBCIN", "AMEXIN", "DBSBNK", "PAYTMB", "AIRBNK", "JIOPBK",
-        "SLCEIT", "HDFCCC", "ONECRD", "PHONPE", "GPAYIN", "PAYTM", "MOBIKW", "CREDIN", "CREDCL", "BHIMUP", "NPCIUP",
-        "CAMSMF", "KFINTK", "NSDLCA", "CDSLIN", "CDSLTX", "ZERODH", "GROWWS", "UPSTOX", "ANGELB", "LICIND", "HDFCLI",
-        "ICICIP", "SBILIF", "BAJAJF", "BFLFIN", "TATACP", "HDFCMF", "SBIMFD",
-    )
     private val financeWords = Regex(
         "\\b(debited|credited|a/c|acct|account no|avl bal|available bal|upi|neft|imps|rtgs|card ending|credit card|" +
             "debit card|emi|loan|sip|mutual fund|folio|demat|premium|policy no|txn|transaction|spent|withdrawn|" +
@@ -50,38 +41,25 @@ object Classifier {
         RegexOption.IGNORE_CASE,
     )
 
-    /** In a message with offer wording, only money that actually moved counts: "get a credit card, Rs 500 cashback" is an ad. */
-    private val moneyMoved = Regex(
-        "\\b(debited|credited|spent|withdrawn|deposited|txn|transaction|refunded|refund|amount due|bill amount|minimum due)\\b",
-        RegexOption.IGNORE_CASE,
-    )
-
-    /** Exchanges, depositories and fund registrars by prefix; funds, AMCs and life insurers by ending (seen on Harsh's phone). */
-    private val financePrefixes = listOf("NSE", "BSE", "CDSL", "NSDL", "CAMS", "KFIN")
-    private val financeEndings = listOf("BK", "BNK", "MF", "AMC", "LIF")
-
-    fun isFinanceSender(family: String): Boolean =
-        family in financeSenders || financePrefixes.any { family.startsWith(it) } || financeEndings.any { family.endsWith(it) } ||
-            family.contains("BANK") || family.contains("LIFE")
-
-    /** The money word that put a message in Finance, or null: it needs an amount too, so "your account is ready" is not money. */
+    /** A money word next to an amount, or null. It no longer sorts anything: SenderTrust uses it to spot bank wording. */
     fun financeWord(body: String): String? = if (amount.containsMatchIn(body)) financeWords.find(body)?.value else null
 
     /**
-     * [mostlyMoney] answers "are most of this sender's messages about money?". It is asked only when a sender that is not a
-     * known money sender uses money wording, so a shop's refund or a food app's "debited" does not pull the chat into Finance.
+     * Transactions (category "finance") takes only senders on [MoneySenders]' fixed list, by their exact registered
+     * ID and the message's date (for IDs from before the -S/-T suffixes). No name patterns and no message wording:
+     * a fraud SMS can copy either. A user's move to Transactions holds only for a registered ID.
      */
     fun classify(
         sender: SenderNormalizer.Sender,
         address: String,
         body: String,
         rules: List<SenderRule>,
-        mostlyMoney: () -> Boolean = { true },
+        date: Long = System.currentTimeMillis(),
     ): Decision {
         val lower = body.lowercase()
-        val addr = address.uppercase()
+        val addr = address.trim()
 
-        rules.filter { it.createdBy == "user" }.firstOrNull { it.matches(sender, addr, lower) }?.let {
+        rules.filter { it.createdBy == "user" && allowed(it.category, sender) }.firstOrNull { it.matches(sender, addr, lower) }?.let {
             return Decision(it.category, CategorySource.USER, it.createdAt.toString())
         }
 
@@ -89,20 +67,13 @@ object Classifier {
 
         if (sender.isPhone) return Decision(Category.PERSONAL, CategorySource.DEFAULT)
 
-        if (isFinanceSender(sender.family)) return Decision(Category.FINANCE, CategorySource.KEYWORD, SENDER_REASON + sender.family)
-        // Money wording counts unless the message is an offer that only mentions money in passing.
-        financeWord(body)?.let { word ->
-            val offerWording = promoKeywords.any { lower.contains(it) }
-            if ((sender.headerSuffix != null || !offerWording || moneyMoved.containsMatchIn(body)) && mostlyMoney()) {
-                return Decision(Category.FINANCE, CategorySource.KEYWORD, word)
-            }
-        }
+        if (MoneySenders.admits(sender, date)) return Decision(Category.FINANCE, CategorySource.KEYWORD, SENDER_REASON + addr)
 
         when (val suffix = sender.headerSuffix) {
             'S', 'T', 'G' -> return Decision(Category.TRANSACTIONS, CategorySource.HEADER, suffix.toString())
         }
 
-        rules.filter { it.createdBy == "builtin" }.firstOrNull { it.matches(sender, addr, lower) }?.let {
+        rules.filter { it.createdBy == "builtin" && allowed(it.category, sender) }.firstOrNull { it.matches(sender, addr, lower) }?.let {
             if (it.category == Category.PROMOTIONS && looksTransactional(body)) {
                 return Decision(Category.TRANSACTIONS, CategorySource.KEYWORD, transactionalWord(body))
             }
@@ -115,6 +86,9 @@ object Classifier {
             Decision(Category.TRANSACTIONS, CategorySource.DEFAULT)
         }
     }
+
+    /** Transactions is closed to anything without an operator code, whoever asks. */
+    fun allowed(category: String, sender: SenderNormalizer.Sender): Boolean = category != Category.FINANCE || sender.registered
 
     /** Offer wording without the amount-plus-debit/OTP signals that pin a message to Updates. */
     fun looksPromotional(body: String): Boolean {
@@ -138,15 +112,24 @@ object Classifier {
     fun looksTransactional(body: String): Boolean =
         transactionalSignals.containsMatchIn(body) && (amount.containsMatchIn(body) || Otp.find(body) != null)
 
+    /**
+     * "family" and "exact" are the chat's own key, case and all. "header" (a move carried over from 0.2, when chats were
+     * per header) matches registered IDs only. "prefix" and "contains" never match an ID without an operator code, so
+     * a rule made on a bank cannot pull in "HDFCBK-S".
+     */
     private fun SenderRule.matches(sender: SenderNormalizer.Sender, addr: String, lowerBody: String): Boolean =
         when (matchType) {
-            "family" -> pattern.equals(sender.family, ignoreCase = true)
-            "exact" -> pattern.equals(addr, ignoreCase = true)
-            "prefix" -> addr.startsWith(pattern.uppercase())
-            "contains" -> addr.contains(pattern.uppercase())
+            "family" -> pattern == sender.family
+            "exact" -> pattern == addr
+            "header" -> sender.registered && pattern.equals(sender.header, ignoreCase = true)
+            "prefix" -> !offRegister(sender) && addr.uppercase().startsWith(pattern.uppercase())
+            "contains" -> !offRegister(sender) && addr.uppercase().contains(pattern.uppercase())
             "keyword" -> lowerBody.contains(pattern.lowercase())
             else -> false
         }
+
+    private fun offRegister(sender: SenderNormalizer.Sender) =
+        sender.kind == SenderNormalizer.Kind.UNPREFIXED || sender.kind == SenderNormalizer.Kind.MALFORMED || sender.kind == SenderNormalizer.Kind.NON_ASCII
 }
 
 /** One-time-password detection. Code plus context word within the same message. */

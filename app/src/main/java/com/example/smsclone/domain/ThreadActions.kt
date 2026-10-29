@@ -3,6 +3,7 @@ package com.example.smsclone.domain
 import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.CategorySource
 import com.example.smsclone.data.db.SenderRule
+import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
 import com.example.smsclone.notify.Notifier
 
@@ -13,7 +14,10 @@ class ThreadActions(
     private val notifier: Notifier,
     private val bin: RecycleBin? = null,
 ) {
-    suspend fun move(families: List<String>, category: String, moveFuture: Boolean) {
+    /** Chats without an operator code never go to Transactions, even by hand: those [families] are skipped. */
+    suspend fun move(requested: List<String>, category: String, moveFuture: Boolean) {
+        val families = requested.filter { Classifier.allowed(category, SenderNormalizer.normalize(it)) }
+        if (families.isEmpty()) return
         val now = System.currentTimeMillis()
         db.threads().setCategory(families, category, CategorySource.USER, now.toString(), now)
         for (family in families) {

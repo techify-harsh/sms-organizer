@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Expanded money notification: amount and merchant, the account, then the full SMS. -->
+<!-- Expanded money notification: the full sender ID, amount and merchant, the account, then the full SMS. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -8,10 +8,18 @@
     android:paddingBottom="@dimen/notif_pad_v">
 
     <TextView
+        android:id="@+id/money_sender"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+    <TextView
         android:id="@+id/money_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+        android:layout_marginTop="@dimen/notif_gap"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
 
     <TextView
         android:id="@+id/money_from"

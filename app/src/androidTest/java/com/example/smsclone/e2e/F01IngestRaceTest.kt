@@ -40,9 +40,9 @@ class F01IngestRaceTest {
 
     @Test
     fun ir_e2_bothAtOnceMakeOneMessageAndOneCard() {
-        h.family("VM-TSTRC2-S")
+        h.family("VM-TSTRCB-S")
         val body = "Hathway broadband: outstanding bill amount Rs 710 for account 5566778800 payable by 22-12-2026. Pay at hathway.com/pay"
-        val id = runBlocking { Graph.store.insertIncoming("VM-TSTRC2-S", body, System.currentTimeMillis(), System.currentTimeMillis(), -1)!! }
+        val id = runBlocking { Graph.store.insertIncoming("VM-TSTRCB-S", body, System.currentTimeMillis(), System.currentTimeMillis(), -1)!! }
         val (a, b) = runBlocking {
             val x = async(kotlinx.coroutines.Dispatchers.IO) { Graph.ingest.ingest(id) }
             val y = async(kotlinx.coroutines.Dispatchers.IO) { Graph.ingest.ingest(id) }

@@ -119,7 +119,7 @@ fun ThreadListScreen(vm: ThreadListViewModel, onBack: () -> Unit, onOpenThread: 
                     items(rows, key = { it.family }) { row ->
                         SelectableThreadRow(
                             name = row.displayName, family = row.family, snippet = row.snippet,
-                            stamp = TimeText.rowStamp(row.lastMessageAt), unread = row.unread, pinned = row.pinned, muted = row.muted,
+                            stamp = TimeText.rowStamp(row.lastMessageAt), unread = row.unread, pinned = row.pinned, muted = row.muted, lastMessageAt = row.lastMessageAt,
                             selected = row.family in selected, selectionMode = selecting,
                             onClick = { if (selecting) vm.toggle(row.family) else onOpenThread(row.family) },
                             onLongClick = { vm.toggle(row.family) },
