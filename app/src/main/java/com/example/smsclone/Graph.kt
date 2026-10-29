@@ -85,6 +85,6 @@ object Graph {
         search = Search(db)
         scheduledSender = ScheduledSender(db, sender, scheduler)
         quickReplies = QuickReplies(db)
-        backup = Backup(appContext, db, store, ingest, reminders, settings)
+        backup = Backup(appContext, db, store, ingest, reminders, settings, scheduledSender)
     }
 }

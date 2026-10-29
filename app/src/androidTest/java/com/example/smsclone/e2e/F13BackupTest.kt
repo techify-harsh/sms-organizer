@@ -7,9 +7,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.smsclone.Graph
+import com.example.smsclone.data.db.ReminderStatus
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.ui.MainActivity
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,6 +64,71 @@ class F13BackupTest {
         val again = runBlocking { Graph.backup.restore(ByteArrayInputStream(bytes)) }
         assertEquals(0, again.added)
         assertEquals(2, h.providerRows(number).size)
+    }
+
+    /**
+     * Version 3 carries what a reinstall or a new package id would lose: a star, a binned message, settings, a scheduled
+     * message, a dismissed reminder. Export, wipe each one, restore, and every one is back.
+     */
+    @Test
+    fun bk_h4_v3CarriesStarsBinSettingsScheduledAndReminders() {
+        val number = h.number("1304")
+        val family = SenderNormalizer.normalize(number).family
+        val keep = h.receive(number, "Star me before the move")
+        val gone = h.receive(number, "Bin me before the move")
+        val before = h.prefs()
+        val now = System.currentTimeMillis()
+        val sendAt = now + 2 * 86_400_000L
+        val dismissedKey = runBlocking {
+            Graph.db.messages().setStarred(listOf(keep.message.smsId), true)
+            Graph.messageActions.delete(listOf(gone.message.smsId), keepInBin = true)
+            Graph.settings.setTheme("rose"); Graph.settings.setSwipeLeft("archive")
+            Graph.scheduledSender.schedule(number, family, "Send me after the move", sendAt)
+            val r = Graph.reminders.createCustom("Dismissed before the move", null, now + 3 * 86_400_000L, null, null)
+            Graph.reminders.setStatus(r.id, ReminderStatus.DISMISSED)
+            r.dedupeKey
+        }
+        fun binRows() = runBlocking { Graph.db.bin().all().filter { it.address == number } }
+        fun pendingHere() = runBlocking { Graph.db.scheduled().pending().filter { it.address == number } }
+        try {
+            val out = ByteArrayOutputStream()
+            runBlocking { Graph.backup.export(out) }
+            val json = JSONObject(out.toString())
+            assertEquals(3, json.getInt("version"))
+            assertEquals("rose", json.getJSONObject("settings").getString("theme"))
+            assertTrue(json.getJSONObject("settings").has("swipe_left"))
+            assertTrue("no device-bound keys", !json.getJSONObject("settings").has("backup_folder_uri"))
+
+            runBlocking {
+                Graph.db.messages().setStarred(listOf(keep.message.smsId), false)
+                Graph.db.bin().delete(binRows().map { it.id })
+                Graph.settings.setTheme(before.theme); Graph.settings.setSwipeLeft(before.swipeLeft)
+                pendingHere().forEach { Graph.db.scheduled().delete(it.id) }
+                Graph.db.reminders().byDedupeKey(dismissedKey)?.let { Graph.db.reminders().delete(it.id) }
+            }
+            assertTrue(binRows().isEmpty()); assertTrue(pendingHere().isEmpty())
+
+            runBlocking { Graph.backup.restore(ByteArrayInputStream(out.toByteArray())) }
+
+            assertTrue("star back", runBlocking { Graph.db.messages().get(keep.message.smsId) }!!.starred)
+            assertEquals(listOf("Bin me before the move"), binRows().map { it.body })
+            assertEquals("rose", h.prefs().theme)
+            assertEquals("archive", h.prefs().swipeLeft)
+            assertEquals(listOf(sendAt), pendingHere().map { it.sendAt })
+            assertEquals(ReminderStatus.DISMISSED, runBlocking { Graph.db.reminders().byDedupeKey(dismissedKey) }?.status)
+
+            // A second restore adds no second bin row, scheduled message or reminder.
+            runBlocking { Graph.backup.restore(ByteArrayInputStream(out.toByteArray())) }
+            assertEquals(1, binRows().size)
+            assertEquals(1, pendingHere().size)
+        } finally {
+            runBlocking {
+                Graph.settings.setTheme(before.theme); Graph.settings.setSwipeLeft(before.swipeLeft)
+                pendingHere().forEach { Graph.scheduledSender.cancel(it.id); Graph.db.scheduled().delete(it.id) }
+                Graph.db.bin().delete(binRows().map { it.id })
+                Graph.db.reminders().byDedupeKey(dismissedKey)?.let { Graph.db.reminders().delete(it.id) }
+            }
+        }
     }
 
     @Test

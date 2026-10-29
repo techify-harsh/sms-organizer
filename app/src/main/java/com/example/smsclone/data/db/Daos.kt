@@ -104,6 +104,9 @@ interface MessageDao {
     @Query("select smsId from messages_meta")
     suspend fun allIds(): List<Long>
 
+    @Query("select smsId from messages_meta where starred = 1")
+    suspend fun starredIds(): List<Long>
+
     @Query("select * from messages_meta where threadId in (:threadIds)")
     fun observeForThreads(threadIds: List<Long>): Flow<List<MessageMeta>>
 
@@ -193,6 +196,9 @@ interface ReminderDao {
     @Query("select * from reminders where status = 'active'")
     suspend fun active(): List<Reminder>
 
+    @Query("select * from reminders where status != 'active'")
+    suspend fun closed(): List<Reminder>
+
     @Query("select * from reminders where id = :id")
     suspend fun get(id: Long): Reminder?
 
@@ -279,6 +285,9 @@ interface BinDao {
 
     @Query("select * from bin order by deletedAt desc, date desc")
     fun observeAll(): Flow<List<BinnedSms>>
+
+    @Query("select * from bin")
+    suspend fun all(): List<BinnedSms>
 
     @Query("select * from bin where id in (:ids) order by date asc")
     suspend fun byIds(ids: List<Long>): List<BinnedSms>

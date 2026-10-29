@@ -14,6 +14,8 @@ import com.example.smsclone.domain.OldSmsRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.prefs: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -177,6 +179,31 @@ class Settings(private val context: Context) {
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) { context.prefs.edit { it[key] = value } }
 
+    /**
+     * Backup v3: the user's choices, by DataStore key name. Only keys the user set are written. Left out on purpose: the
+     * backup folder and auto-backup mode (a folder grant belongs to this install), the last-backup and missed-alert
+     * records, and first-run (a new install still asks for the SMS role).
+     */
+    suspend fun exportChoices(): JSONObject {
+        val p = context.prefs.data.first()
+        val out = JSONObject()
+        for (key in BOOL_CHOICES + INT_CHOICES + STRING_CHOICES + SET_CHOICES) {
+            val v = p[key] ?: continue
+            out.put(key.name, if (v is Set<*>) JSONArray(v.toList()) else v)
+        }
+        return out
+    }
+
+    /** Writes back what [exportChoices] wrote, in one edit. Unknown names and wrong types are skipped. */
+    suspend fun importChoices(json: JSONObject) {
+        context.prefs.edit { e ->
+            for (k in BOOL_CHOICES) if (json.opt(k.name) is Boolean) e[k] = json.getBoolean(k.name)
+            for (k in INT_CHOICES) if (json.opt(k.name) is Number) e[k] = json.getInt(k.name)
+            for (k in STRING_CHOICES) if (json.opt(k.name) is String) e[k] = json.getString(k.name)
+            for (k in SET_CHOICES) json.optJSONArray(k.name)?.let { a -> e[k] = (0 until a.length()).map { a.getString(it) }.toSet() }
+        }
+    }
+
     private companion object {
         val NOTIFY_PERSONAL = booleanPreferencesKey("notify_default")
         val NOTIFY_PROMOTIONS = booleanPreferencesKey("notify_promo")
@@ -216,5 +243,14 @@ class Settings(private val context: Context) {
         val MISSED_CHANNEL = stringPreferencesKey("missed_alert_channel")
         val MISSED_FROM = stringPreferencesKey("missed_alert_from")
         val MISSED_AT = longPreferencesKey("missed_alert_at")
+
+        /** What goes into a backup (see [exportChoices]). A new user setting belongs in one of these lists. */
+        val BOOL_CHOICES = listOf(
+            NOTIFY_PERSONAL, NOTIFY_PROMOTIONS, NOTIFY_OTP, NOTIFY_REMINDERS, UNREAD_ONLY, USE_SYSTEM_THEME, QUICK_REPLIES_ON,
+            USE_24H, CHANGE_TABS_ON_SWIPE, CONFIRM_SWIPE_DELETE, CLEAR_OLD_ON, WAKE_SCREEN, CLASSIC_LAYOUT, FINANCE_SHOW_BALANCE,
+        )
+        val INT_CHOICES = listOf(DELETE_OTP_DAYS, DELETE_PROMO_DAYS, DELETE_BLOCKED_DAYS, CLEAR_OLD_MONTHS)
+        val STRING_CHOICES = listOf(THEME, SIGNATURE, DEFAULT_FOLDER, LAST_FOLDER, FONT_SIZE, SWIPE_LEFT, SWIPE_RIGHT, GROUP_MODE)
+        val SET_CHOICES = listOf(CLEAR_OLD_TABS)
     }
 }

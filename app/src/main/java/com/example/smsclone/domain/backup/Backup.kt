@@ -8,6 +8,9 @@ import androidx.documentfile.provider.DocumentFile
 import android.provider.Telephony.Sms
 import com.example.smsclone.data.db.AppDatabase
 import com.example.smsclone.data.db.BackupRecord
+import com.example.smsclone.data.db.BinnedSms
+import com.example.smsclone.data.db.Reminder
+import com.example.smsclone.data.db.ReminderStatus
 import com.example.smsclone.data.db.ReminderType
 import com.example.smsclone.data.settings.Settings
 import com.example.smsclone.data.sms.LegacyFamily
@@ -15,6 +18,7 @@ import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.data.sms.SmsStore
 import com.example.smsclone.domain.Classifier
 import com.example.smsclone.domain.Ingest
+import com.example.smsclone.domain.ScheduledSender
 import com.example.smsclone.domain.reminders.Reminders
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +32,8 @@ import java.util.Locale
 /**
  * A plain JSON file: every message in the provider, the per-sender flags and categories, the user's rules,
  * quick replies and custom reminders. No account needed. Restore skips messages that are already there.
+ * Version 3 adds what a reinstall or a new package id would otherwise lose: stars, the recycle bin, settings,
+ * scheduled messages, finished and dismissed reminders, and the SIM each message used.
  */
 class Backup(
     private val context: Context,
@@ -36,6 +42,7 @@ class Backup(
     private val ingest: Ingest,
     private val reminders: Reminders,
     private val settings: Settings,
+    private val scheduled: ScheduledSender,
 ) {
     data class Summary(val messages: Int, val bytes: Long)
 
@@ -51,15 +58,43 @@ class Backup(
     suspend fun export(out: OutputStream): Summary {
         val root = JSONObject()
         root.put("format", "inbox-clone-backup")
-        root.put("version", 2) // 2: chats keyed by the exact sender ID (0.3)
+        root.put("version", 3) // 2: chats keyed by the exact sender ID (0.3); 3: stars, bin, settings, scheduled, closed reminders, SIM
         root.put("createdAt", System.currentTimeMillis())
         val messages = JSONArray()
-        for (m in store.all()) {
+        val all = store.all()
+        for (m in all) {
             messages.put(JSONObject().apply {
                 put("address", m.address); put("body", m.body); put("date", m.date); put("type", m.type); put("read", m.read)
+                if (m.subId >= 0) put("subId", m.subId)
             })
         }
         root.put("messages", messages)
+        // Stars by message key: provider ids change on another phone or after a restore, the key does not.
+        val starred = db.messages().starredIds().toHashSet()
+        root.put("starred", JSONArray().apply { all.filter { it.id in starred }.forEach { put(key(it.address, it.body, it.date)) } })
+        root.put("bin", JSONArray().apply {
+            db.bin().all().forEach { b ->
+                put(JSONObject().apply {
+                    put("address", b.address); put("senderFamily", b.senderFamily); put("displayName", b.displayName); put("body", b.body)
+                    put("date", b.date); put("type", b.type); put("read", b.read); put("subId", b.subId); put("starred", b.starred); put("deletedAt", b.deletedAt)
+                })
+            }
+        })
+        root.put("settings", settings.exportChoices())
+        root.put("scheduled", JSONArray().apply {
+            db.scheduled().pending().forEach { s -> put(JSONObject().apply { put("address", s.address); put("family", s.senderFamily); put("body", s.body); put("sendAt", s.sendAt) }) }
+        })
+        root.put("closedReminders", JSONArray().apply {
+            db.reminders().closed().forEach { r ->
+                put(JSONObject().apply {
+                    put("type", r.type); put("title", r.title); put("subtitle", r.subtitle ?: ""); put("vendor", r.vendor ?: "")
+                    r.amountPaise?.let { put("amountPaise", it) }; put("currency", r.currency)
+                    r.dueAt?.let { put("dueAt", it) }; r.scheduledAt?.let { put("scheduledAt", it) }
+                    put("status", r.status); put("sourceFamily", r.sourceFamily ?: ""); put("parserId", r.parserId ?: "")
+                    put("parserVersion", r.parserVersion); put("dedupeKey", r.dedupeKey); put("createdAt", r.createdAt); put("updatedAt", r.updatedAt)
+                })
+            }
+        })
         val threads = JSONArray()
         for (t in db.threads().all().groupBy { it.senderFamily }.values.map { g -> g.maxBy { it.updatedAt } }) {
             if (!t.pinned && !t.muted && !t.blocked && !t.archived && t.categorySource != "user") continue
@@ -148,6 +183,7 @@ class Backup(
             batch += ContentProviderOperation.newInsert(Sms.CONTENT_URI)
                 .withValue(Sms.ADDRESS, address).withValue(Sms.BODY, body).withValue(Sms.DATE, date)
                 .withValue(Sms.TYPE, m.optInt("type", Sms.MESSAGE_TYPE_INBOX)).withValue(Sms.READ, if (m.optBoolean("read", true)) 1 else 0).withValue(Sms.SEEN, 1)
+                .apply { if (m.has("subId")) withValue(Sms.SUBSCRIPTION_ID, m.optInt("subId", -1)) }
                 .build()
             added++
             if (batch.size >= 200) flush()
@@ -193,8 +229,63 @@ class Backup(
             val at = c.optLong("at"); if (at <= now) continue
             reminders.createCustom(c.optString("title"), c.optString("subtitle").ifBlank { null }, at, null, null)
         }
+        restoreV3(root, now)
         db.backups().insert(BackupRecord(location = "file", uri = null, messageCount = added, sizeBytes = text.length.toLong(), status = "restored", createdAt = now))
         return RestoreSummary(added, skipped, threads.length())
+    }
+
+    /** The version-3 parts. Each is optional, so older files skip them; each is safe to apply twice. */
+    private suspend fun restoreV3(root: JSONObject, now: Long) {
+        root.optJSONArray("starred")?.takeIf { it.length() > 0 }?.let { a ->
+            val wanted = (0 until a.length()).map { a.getString(it) }.toHashSet()
+            val ids = store.all().filter { key(it.address, it.body, it.date) in wanted }.map { it.id }
+            ids.chunked(400).forEach { db.messages().setStarred(it, true) }
+        }
+        root.optJSONArray("bin")?.let { a ->
+            val have = db.bin().all().map { key(it.address, it.body, it.date) }.toHashSet()
+            val rows = (0 until a.length()).map { a.getJSONObject(it) }.mapNotNull { b ->
+                val address = b.optString("address"); val body = b.optString("body"); val date = b.optLong("date")
+                if (address.isBlank() || !have.add(key(address, body, date))) return@mapNotNull null
+                BinnedSms(
+                    address = address, senderFamily = b.optString("senderFamily").ifBlank { SenderNormalizer.normalize(address).family },
+                    displayName = b.optString("displayName").ifBlank { address }, body = body, date = date,
+                    type = b.optInt("type", Sms.MESSAGE_TYPE_INBOX), read = b.optBoolean("read", true), subId = b.optInt("subId", -1),
+                    starred = b.optBoolean("starred"), deletedAt = b.optLong("deletedAt", now),
+                )
+            }
+            if (rows.isNotEmpty()) db.bin().insertAll(rows)
+        }
+        root.optJSONArray("closedReminders")?.let { a ->
+            for (i in 0 until a.length()) {
+                val r = a.getJSONObject(i)
+                val dedupe = r.optString("dedupeKey"); val status = r.optString("status")
+                if (dedupe.isBlank() || status == ReminderStatus.ACTIVE) continue
+                val existing = db.reminders().byDedupeKey(dedupe)
+                // The re-read SMS may have made it active again: close it the way the user did, alarm included.
+                if (existing != null) { if (existing.status == ReminderStatus.ACTIVE) reminders.setStatus(existing.id, status); continue }
+                db.reminders().upsert(
+                    Reminder(
+                        type = r.optString("type"), title = r.optString("title"), subtitle = r.optString("subtitle").ifBlank { null },
+                        vendor = r.optString("vendor").ifBlank { null }, amountPaise = if (r.has("amountPaise")) r.getLong("amountPaise") else null,
+                        currency = r.optString("currency", "INR"), dueAt = if (r.has("dueAt")) r.getLong("dueAt") else null,
+                        scheduledAt = if (r.has("scheduledAt")) r.getLong("scheduledAt") else null, status = status,
+                        sourceFamily = r.optString("sourceFamily").ifBlank { null }, parserId = r.optString("parserId").ifBlank { null },
+                        parserVersion = r.optInt("parserVersion"), dedupeKey = dedupe, createdAt = r.optLong("createdAt", now), updatedAt = r.optLong("updatedAt", now),
+                    ),
+                )
+            }
+        }
+        root.optJSONArray("scheduled")?.let { a ->
+            val pending = db.scheduled().pending().map { Triple(it.address, it.body, it.sendAt) }.toHashSet()
+            for (i in 0 until a.length()) {
+                val s = a.getJSONObject(i)
+                val address = s.optString("address"); val body = s.optString("body"); val at = s.optLong("sendAt")
+                // A send time already past is dropped, not fired late on the new install.
+                if (address.isBlank() || body.isBlank() || at <= now || !pending.add(Triple(address, body.trim(), at))) continue
+                scheduled.schedule(address, s.optString("family").ifBlank { SenderNormalizer.normalize(address).family }, body, at)
+            }
+        }
+        root.optJSONObject("settings")?.let { settings.importChoices(it) }
     }
 
     suspend fun restoreFrom(uri: Uri): RestoreSummary {
