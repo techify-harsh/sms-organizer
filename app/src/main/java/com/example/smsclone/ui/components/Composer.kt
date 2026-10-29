@@ -28,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.example.smsclone.R
 import com.example.smsclone.ui.theme.AppTheme
@@ -49,9 +52,17 @@ fun Composer(
     simLabel: String? = null,
     simDescription: String? = null,
     onSwitchSim: (() -> Unit)? = null,
+    /** Focus the field and bring the keyboard up once, on open (the notification's Text button). */
+    autoFocus: Boolean = false,
 ) {
     val c = AppTheme.colors
     val canSend = enabled && value.isNotBlank()
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    var focusedOnce by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.compose.runtime.LaunchedEffect(autoFocus) {
+        if (autoFocus && !focusedOnce) { focusedOnce = true; focus.requestFocus(); keyboard?.show() }
+    }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(c.surfaceComposer).navigationBarsPadding().imePadding()) {
     if (scheduledAt != null) {
         Row(Modifier.fillMaxWidth().padding(start = Size.gutter, end = Space.xs, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +101,7 @@ fun Composer(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).heightIn(min = Size.composer),
+            modifier = Modifier.weight(1f).heightIn(min = Size.composer).focusRequester(focus),
             placeholder = { Text(stringRes(R.string.hint_message), style = AppType.base, color = c.textMuted) },
             textStyle = AppType.base.copy(color = c.text),
             shape = RoundedCornerShape(50),

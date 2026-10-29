@@ -12,12 +12,12 @@ import com.example.smsclone.data.sms.SmsStore
  */
 class RecycleBin(private val db: AppDatabase, private val store: SmsStore, private val ingest: Ingest) {
 
-    /** Copies the rows into the bin; call before the provider delete. */
-    suspend fun keep(rows: List<ProviderSms>, now: Long = System.currentTimeMillis()) {
-        if (rows.isEmpty()) return
+    /** Copies the rows into the bin; call before the provider delete. Returns the bin ids, for an Undo. */
+    suspend fun keep(rows: List<ProviderSms>, now: Long = System.currentTimeMillis()): List<Long> {
+        if (rows.isEmpty()) return emptyList()
         val metas = rows.mapNotNull { db.messages().get(it.id) }.associateBy { it.smsId }
         val threads = metas.values.map { it.threadId }.distinct().mapNotNull { db.threads().get(it) }.associateBy { it.threadId }
-        db.bin().insertAll(
+        return db.bin().insertAll(
             rows.map { sms ->
                 val meta = metas[sms.id]
                 val thread = threads[meta?.threadId ?: sms.threadId]

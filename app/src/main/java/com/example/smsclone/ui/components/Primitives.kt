@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PushPin
@@ -357,20 +359,25 @@ fun MessageBubble(
                         else -> it
                     }
                 }
-                .padding(horizontal = Space.md, vertical = 10.dp)
                 .semantics(mergeDescendants = true) { if (selected) this.selected = true },
         ) {
-            Text(body, style = AppType.base, color = c.text)
+            Text(body, style = AppType.base, color = c.text, modifier = Modifier.padding(horizontal = Space.md, vertical = 10.dp))
             if (otpCode != null && onCopyCode != null) {
-                Spacer(Modifier.height(Space.xs))
-                Text(
-                    stringRes(R.string.action_copy_code),
-                    style = AppType.sm, color = c.accent, fontWeight = FontWeight.Medium,
-                    modifier = Modifier
+                // Harsh's call: a band across the foot of the bubble, a shade of the bubble's own colour, the code centred and big enough to hit.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(c.text.copy(alpha = 0.07f))
                         .clickable { onCopyCode(otpCode) }
-                        .padding(vertical = Space.xs)
-                        .semantics { contentDescription = "Copy code ${otpCode.toCharArray().joinToString(" ")}" },
-                )
+                        .heightIn(min = Size.touch)
+                        .semantics(mergeDescendants = true) { contentDescription = "Copy OTP ${otpCode.toCharArray().joinToString(" ")}" },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, tint = c.accent, modifier = Modifier.size(Size.iconSm))
+                    Spacer(Modifier.width(Space.sm))
+                    Text(stringRes(R.string.action_copy_otp).format(otpCode), style = AppType.md, color = c.accent, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         Spacer(Modifier.height(2.dp))

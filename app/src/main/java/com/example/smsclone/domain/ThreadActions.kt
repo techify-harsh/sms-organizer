@@ -52,18 +52,19 @@ class ThreadActions(
         families.forEach { db.threads().markFamilyRead(it, now); notifier.cancel(it) }
     }
 
-    /** Removes the family from the provider and from Room, reminders included. */
-    suspend fun delete(families: List<String>) {
+    /** Removes the family from the provider and from Room, reminders included. Returns the bin ids it kept. */
+    suspend fun delete(families: List<String>): List<Long> {
         val threads = db.threads().byFamilies(families)
         val threadIds = threads.map { it.threadId }
-        if (threadIds.isEmpty()) return
+        if (threadIds.isEmpty()) return emptyList()
         val smsIds = db.messages().forThreads(threadIds).map { it.smsId }
-        bin?.keep(store.forThreads(threadIds))
+        val binIds = bin?.keep(store.forThreads(threadIds)).orEmpty()
         store.deleteThreads(threadIds)
         db.reminders().deleteForMessages(smsIds)
         db.messages().deleteFts(smsIds)
         db.messages().deleteForThreads(threadIds)
         db.threads().delete(threadIds)
         families.forEach { notifier.cancel(it) }
+        return binIds
     }
 }

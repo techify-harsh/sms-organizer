@@ -102,7 +102,7 @@ fun SettingsScreen(
             SettingsRow(stringResource(R.string.settings_swipe), null, Icons.Default.SwipeLeft, onClick = onOpenSwipe)
             SettingsToggleRow(stringResource(R.string.settings_quick_replies), stringResource(R.string.settings_quick_replies_sub), p.quickRepliesOn) { on -> vm.io { Graph.settings.setQuickRepliesOn(on) } }
             SettingsRow(stringResource(R.string.settings_quick_replies_edit), null, androidx.compose.material.icons.Icons.Outlined.Quickreply, enabled = p.quickRepliesOn, onClick = onOpenQuickReplies)
-            SettingsRow(stringResource(R.string.settings_group), stringResource(R.string.settings_group_sub), Icons.Default.Groups, value = groupModeLabel(p.groupMode), chevron = false) { groupDialog = true }
+            SettingsRow(stringResource(R.string.settings_group), stringResource(R.string.settings_group_sub), Icons.Default.Groups, value = groupModeShort(p.groupMode), chevron = false) { groupDialog = true }
             SettingsRow(stringResource(R.string.settings_archive), null, Icons.Default.Archive, onClick = onOpenArchive)
             SettingsRow(stringResource(R.string.settings_blocked), null, Icons.Default.Block, onClick = onOpenBlocked)
             SettingsSection(stringResource(R.string.settings_section_look))
@@ -212,6 +212,10 @@ fun PhoneGuideScreen(onBack: () -> Unit) {
 
 @Composable
 fun groupModeLabel(v: String): String = stringResource(if (v == GroupMode.CHAT) R.string.group_chat else R.string.group_bulk)
+
+/** The Settings row shows the one-word mode; the dialog keeps the long labels that explain it. */
+@Composable
+fun groupModeShort(v: String): String = stringResource(if (v == GroupMode.CHAT) R.string.group_chat_short else R.string.group_bulk_short)
 
 /** S13: version and the privacy promise, in our words. */
 @Composable

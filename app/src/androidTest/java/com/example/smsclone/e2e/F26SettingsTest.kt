@@ -1,6 +1,9 @@
 package com.example.smsclone.e2e
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.smsclone.Graph
 import com.example.smsclone.data.settings.DefaultFolder
 import com.example.smsclone.data.settings.FontSize
+import com.example.smsclone.data.settings.GroupMode
 import com.example.smsclone.data.settings.ThemeName
 import com.example.smsclone.data.sms.SenderNormalizer
 import com.example.smsclone.ui.MainActivity
@@ -36,7 +40,7 @@ class F26SettingsTest {
     @After fun tearDown() {
         runBlocking {
             Graph.settings.setSignature(""); Graph.settings.setDefaultFolder(DefaultFolder.LAST); Graph.settings.setLastFolder("personal")
-            Graph.settings.setFontSize(FontSize.NORMAL); Graph.settings.setUse24h(false); Graph.settings.setUseSystemTheme(true); Graph.settings.setTheme(ThemeName.CLASSIC)
+            Graph.settings.setFontSize(FontSize.NORMAL); Graph.settings.setGroupMode(GroupMode.BULK); Graph.settings.setUse24h(false); Graph.settings.setUseSystemTheme(true); Graph.settings.setTheme(ThemeName.CLASSIC)
             Graph.settings.setFirstRunDone(true)
         }
         h.cleanup()
@@ -162,4 +166,32 @@ class F26SettingsTest {
         rule.onNodeWithText("Wake the screen").performClick()
         h.waitFor(5_000, "wake off") { !runBlocking { Graph.settings.notifyNow().wakeScreen } }
     }
+
+    /** S07: at Large text a row's value stays short and capped, so the title keeps one line (was a word per line). */
+    @Test
+    fun s07_settingsValuesNeverSqueezeTheTitle() {
+        runBlocking { Graph.settings.setFontSize(FontSize.LARGE); Graph.settings.setGroupMode(GroupMode.CHAT); Graph.settings.setUseSystemTheme(false) }
+        h.openSettings()
+        rule.onNodeWithText("Group messaging").performScrollTo()
+        h.waitForText("Chat")
+        assertValueFits("Group messaging", "Chat")
+        assertTrue("value narrower than title", width("Chat") < width("Group messaging"))
+        rule.onNodeWithText("Theme").performScrollTo()
+        assertValueFits("Theme", "Classic")
+        h.screenshot("S07-settings-large")
+        rule.onNodeWithText("Backup & restore").performScrollTo().performClick()
+        h.waitForText("Auto backup")
+        assertValueFits("Auto backup", "Off")
+    }
+
+    private fun assertValueFits(title: String, value: String) {
+        val node = rule.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals("$title on one line", 1, layouts.first().lineCount)
+        val rowWidth = rule.onRoot().fetchSemanticsNode().size.width
+        assertTrue("$value capped at 40%", width(value) <= rowWidth * 0.4f + 1)
+    }
+
+    private fun width(text: String) = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().size.width
 }

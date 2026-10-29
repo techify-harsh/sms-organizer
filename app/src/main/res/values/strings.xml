@@ -45,6 +45,7 @@
     <string name="action_mark_read">Mark read</string>
     <string name="action_mark_unread">Mark as unread</string>
     <string name="action_copy_code">Copy code</string>
+    <string name="action_copy_otp">Copy OTP %1$s</string>
     <string name="action_copy">Copy</string>
     <string name="action_delete">Delete</string>
     <string name="action_call">Call</string>
@@ -112,6 +113,9 @@
 
     <string name="notif_otp_title">Code %1$s</string>
     <string name="notif_otp_from">OTP from %1$s</string>
+    <string name="action_text">Text</string>
+    <string name="action_text_reply">Text back</string>
+    <string name="action_call_number">Call %1$s</string>
     <string name="notif_money_from">From %1$s</string>
     <string name="notif_otp_a11y">One-time code %1$s</string>
 
@@ -270,7 +274,12 @@
     <string name="action_skip">Skip</string>
 
     <string name="swipe_change_tabs">Swipe between tabs</string>
-    <string name="swipe_change_tabs_sub">Turn off to swipe on a chat instead</string>
+    <string name="swipe_change_tabs_sub">On: hold a chat for 2 seconds, then slide it. Off: slide a chat straight away</string>
+    <string name="swipe_confirm_delete">Ask before deleting</string>
+    <string name="swipe_confirm_delete_sub">Off: a chat swiped to Delete goes straight to the Recycle bin, with Undo</string>
+    <string name="swipe_archived">Chat archived</string>
+    <string name="swipe_deleted">Chat moved to the Recycle bin</string>
+    <string name="action_undo">Undo</string>
     <string name="swipe_left">Swipe left</string>
     <string name="swipe_right">Swipe right</string>
     <string name="swipe_none">Nothing</string>
@@ -324,6 +333,8 @@
     <string name="settings_group_sub">What happens when you write to several people at once</string>
     <string name="group_chat">Chat: one conversation for the group</string>
     <string name="group_bulk">Bulk: a separate message to each person</string>
+    <string name="group_chat_short">Chat</string>
+    <string name="group_bulk_short">Bulk</string>
     <string name="group_dialog_note">Either way each person gets an ordinary SMS. Plain SMS has no group replies (that needs MMS, which this app does not send), so answers always come back in each person\'s own chat.</string>
     <string name="group_hint_chat">Group chat: one conversation for everyone here. Change it in Settings, Group messaging.</string>
     <string name="group_hint_bulk">Each person gets their own message and their own chat. Change it in Settings, Group messaging.</string>

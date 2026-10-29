@@ -1,6 +1,39 @@
 package com.example.smsclone.ui.inbox
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,6 +143,23 @@ fun InboxScreen(
     val classic = prefs.classicLayout
     var swipeMoveFamily by remember { mutableStateOf<String?>(null) }
     var swipeDeleteFamily by remember { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val archivedText = stringResource(R.string.swipe_archived)
+    val deletedText = stringResource(R.string.swipe_deleted)
+    val undoText = stringResource(R.string.action_undo)
+    fun offerUndo(text: String, undo: () -> Unit) = scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        if (snackbar.showSnackbar(text, undoText, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
+    }
+    fun swipeDelete(family: String) = vm.deleteFamily(family) { ids -> if (ids.isNotEmpty()) offerUndo(deletedText) { vm.undoDelete(ids) } }
+    /** S11: runs a row swipe. Returns true when the row leaves the list, so it can stay slid out. */
+    fun onSwipe(family: String, action: String): Boolean = when (action) {
+        SwipeAction.MOVE_TO -> { swipeMoveFamily = family; false }
+        SwipeAction.DELETE -> if (prefs.confirmSwipeDelete) { swipeDeleteFamily = family; false } else { swipeDelete(family); true }
+        SwipeAction.ARCHIVE -> { vm.swipe(family, action); offerUndo(archivedText) { vm.unarchive(family) }; true }
+        else -> { vm.swipe(family, action); false }
+    }
     var menuOpen by remember { mutableStateOf(false) }
     var selMenuOpen by remember { mutableStateOf(false) }
     var bottomTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (startOnReminders) 1 else if (startOnFinance) 2 else 0) }
@@ -131,6 +181,11 @@ fun InboxScreen(
     Scaffold(
         containerColor = c.bg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(data, containerColor = c.text, contentColor = c.bg, actionColor = c.bg)
+            }
+        },
         floatingActionButton = {
             if (bottomTab == 0 && !selecting) {
                 FloatingActionButton(onClick = onCompose, containerColor = c.accent, contentColor = c.onAccent) {
@@ -325,18 +380,25 @@ fun InboxScreen(
                                 onLongClick = { vm.toggle(row.family) },
                             )
                         }
-                        if (prefs.changeTabsOnSwipe || selecting) {
-                            rowContent()
-                        } else {
-                            SwipeRow(
+                        when {
+                            selecting -> rowContent()
+                            // Tab swipe owns the quick sideways drag, so a row only slides after a hold.
+                            prefs.changeTabsOnSwipe -> HoldSwipeRow(
                                 leftAction = prefs.swipeLeft, rightAction = prefs.swipeRight,
-                                onAction = { action ->
-                                    when (action) {
-                                        SwipeAction.MOVE_TO -> swipeMoveFamily = row.family
-                                        SwipeAction.DELETE -> swipeDeleteFamily = row.family
-                                        else -> vm.swipe(row.family, action)
-                                    }
-                                },
+                                onClick = { onOpenThread(row.family) },
+                                onLongClick = { vm.toggle(row.family) },
+                                onAction = { action -> onSwipe(row.family, action) },
+                            ) {
+                                SelectableThreadRow(
+                                    name = row.displayName, family = row.family, snippet = row.snippet,
+                                    stamp = TimeText.rowStamp(row.lastMessageAt), unread = row.unread, pinned = row.pinned, muted = row.muted,
+                                    onClick = { onOpenThread(row.family) }, onLongClick = { vm.toggle(row.family) },
+                                    handleTouches = false,
+                                )
+                            }
+                            else -> SwipeRow(
+                                leftAction = prefs.swipeLeft, rightAction = prefs.swipeRight,
+                                onAction = { action -> onSwipe(row.family, action) },
                                 content = rowContent,
                             )
                         }
@@ -354,7 +416,7 @@ fun InboxScreen(
         ConfirmDialog(
             text = stringResource(R.string.confirm_delete_threads).format(1),
             confirmLabel = stringResource(R.string.action_delete),
-            onConfirm = { swipeDeleteFamily = null; vm.deleteFamily(family) },
+            onConfirm = { swipeDeleteFamily = null; swipeDelete(family) },
             onDismiss = { swipeDeleteFamily = null },
         )
     }
@@ -405,9 +467,9 @@ fun ConfirmDialog(text: String, confirmLabel: String, onConfirm: () -> Unit, onD
 }
 
 
-/** A row that reveals the configured action label behind it and snaps back after firing it. */
+/** A row that slides at once (tab swipe off) over the action's colour and icon, and snaps back after firing it. */
 @Composable
-private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String) -> Unit, content: @Composable () -> Unit) {
+private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String) -> Boolean, content: @Composable () -> Unit) {
     val c = AppTheme.colors
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -418,22 +480,151 @@ private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String)
             }
             false
         },
+        positionalThreshold = { it * SWIPE_FIRE_FRACTION },
     )
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = rightAction != SwipeAction.NONE,
         enableDismissFromEndToStart = leftAction != SwipeAction.NONE,
         backgroundContent = {
-            val toLeft = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            val label = swipeLabel(if (toLeft) leftAction else rightAction)
-            Box(
-                Modifier.fillMaxSize().background(c.surfaceTint).padding(horizontal = androidx.compose.ui.unit.Dp(24f)),
-                contentAlignment = if (toLeft) androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.CenterStart,
-            ) { Text(label, style = AppType.base, color = c.accent) }
+            val dir = state.dismissDirection
+            if (dir == SwipeToDismissBoxValue.EndToStart) SwipeBackground(leftAction, toLeft = true, Modifier.fillMaxSize())
+            else if (dir == SwipeToDismissBoxValue.StartToEnd) SwipeBackground(rightAction, toLeft = false, Modifier.fillMaxSize())
         },
-        // The row must be opaque, or the action label behind it shows through at rest.
+        // The row must be opaque, or the action behind it shows through at rest.
         content = { Box(Modifier.fillMaxWidth().background(c.bg)) { content() } },
     )
+}
+
+private const val SWIPE_FIRE_FRACTION = 0.4f
+private const val HOLD_TO_SWIPE_MS = 2_000L
+
+/**
+ * S11 with tab swipe on: a quick sideways drag still changes the tab, so a row only slides after it is held still
+ * for [HOLD_TO_SWIPE_MS] (a buzz, and the row tints and lifts). A shorter hold selects, on release, so the hold can go on.
+ * [onAction] returns true when the row leaves the list; it then stays slid out instead of springing back.
+ */
+@Composable
+private fun HoldSwipeRow(
+    leftAction: String,
+    rightAction: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onAction: (String) -> Boolean,
+    content: @Composable () -> Unit,
+) {
+    val c = AppTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val click by rememberUpdatedState(onClick)
+    val longClick by rememberUpdatedState(onLongClick)
+    val action by rememberUpdatedState(onAction)
+    val interactions = remember { MutableInteractionSource() }
+    var drag by remember { mutableFloatStateOf(0f) }
+    var armed by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .indication(interactions, ripple())
+            .pointerInput(leftAction, rightAction) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val press = PressInteraction.Press(down.position)
+                    interactions.tryEmit(press)
+                    val longMs = viewConfiguration.longPressTimeoutMillis
+                    var now = down.uptimeMillis
+                    var stage = 0 // 0 tap, 1 select on release, 2 armed to slide
+                    var up = false
+                    var lost = false
+                    while (!up && !lost && stage < 2) {
+                        val deadline = down.uptimeMillis + if (stage == 0) longMs else HOLD_TO_SWIPE_MS
+                        val event = withTimeoutOrNull((deadline - now).coerceAtLeast(0)) { awaitPointerEvent() }
+                        if (event == null) {
+                            now = deadline
+                            stage++
+                            haptics.performHapticFeedback(if (stage == 1) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress)
+                            continue
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        now = change?.uptimeMillis ?: now
+                        when {
+                            // A scroll or a tab swipe took it, or the finger moved before the hold was done.
+                            change == null || change.isConsumed -> lost = true
+                            change.changedToUp() -> { up = true; change.consume() }
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> lost = true
+                        }
+                    }
+                    if (lost) { interactions.tryEmit(PressInteraction.Cancel(press)); return@awaitEachGesture }
+                    interactions.tryEmit(PressInteraction.Release(press))
+                    if (up) { if (stage == 0) click() else longClick(); return@awaitEachGesture }
+
+                    // Armed: every move is ours, so neither the list nor the tab swipe sees it.
+                    armed = true
+                    val width = size.width.toFloat()
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (change.changedToUpIgnoreConsumed()) { change.consume(); break }
+                        drag = (drag + change.positionChange().x).coerceIn(
+                            if (leftAction != SwipeAction.NONE) -width else 0f,
+                            if (rightAction != SwipeAction.NONE) width else 0f,
+                        )
+                        change.consume()
+                    }
+                    armed = false
+                    val fired = when {
+                        drag > width * SWIPE_FIRE_FRACTION -> rightAction
+                        drag < -width * SWIPE_FIRE_FRACTION -> leftAction
+                        else -> null
+                    }
+                    scope.launch {
+                        if (fired != null) {
+                            animate(drag, if (drag > 0) width else -width, animationSpec = tween(150)) { v, _ -> drag = v }
+                            // A row that leaves the list stays out; this scope ends with it. Back in only if it is still here.
+                            if (action(fired)) delay(1_500)
+                        }
+                        animate(drag, 0f, animationSpec = tween(200)) { v, _ -> drag = v }
+                    }
+                }
+            },
+    ) {
+        when {
+            drag > 0f -> SwipeBackground(rightAction, toLeft = false, Modifier.matchParentSize())
+            drag < 0f -> SwipeBackground(leftAction, toLeft = true, Modifier.matchParentSize())
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationX = drag
+                    if (armed || drag != 0f) { shadowElevation = 6.dp.toPx(); scaleY = 0.97f }
+                }
+                // Armed shows as a tinted, lifted row; still opaque, so nothing behind it shows through.
+                .background(if (armed) c.surfaceTint else c.bg),
+        ) { content() }
+    }
+}
+
+/** What a swipe does, in its colour: red for Delete, the accent for the rest, icon and label on the side it opens. */
+@Composable
+private fun SwipeBackground(action: String, toLeft: Boolean, modifier: Modifier) {
+    val c = AppTheme.colors
+    Row(
+        modifier.background(if (action == SwipeAction.DELETE) c.danger else c.accent).padding(horizontal = 24.dp),
+        horizontalArrangement = if (toLeft) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(swipeIcon(action), contentDescription = null, tint = c.onAccent)
+        Spacer(Modifier.width(8.dp))
+        Text(swipeLabel(action), style = AppType.base, color = c.onAccent)
+    }
+}
+
+private fun swipeIcon(action: String): ImageVector = when (action) {
+    SwipeAction.DELETE -> Icons.Default.Delete
+    SwipeAction.ARCHIVE -> Icons.Default.Archive
+    SwipeAction.MARK_READ -> Icons.Default.MarkEmailRead
+    SwipeAction.MARK_UNREAD -> Icons.Default.MarkEmailUnread
+    else -> Icons.Default.DriveFileMove
 }
 
 /** Fix #1: names the message that came in silently and the switch to blame, with a way to that switch. */

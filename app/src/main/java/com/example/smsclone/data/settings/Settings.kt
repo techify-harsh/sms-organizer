@@ -49,6 +49,8 @@ class Settings(private val context: Context) {
         val changeTabsOnSwipe: Boolean = true,
         val swipeLeft: String = SwipeAction.MARK_READ,
         val swipeRight: String = SwipeAction.MOVE_TO,
+        /** A swipe-delete asks first; off, the chat goes straight to the Recycle bin with an Undo. */
+        val confirmSwipeDelete: Boolean = true,
         val deleteOtpAfterDays: Int = 0,
         val deletePromoAfterDays: Int = 0,
         val deleteBlockedAfterDays: Int = 0,
@@ -89,6 +91,7 @@ class Settings(private val context: Context) {
             changeTabsOnSwipe = p[CHANGE_TABS_ON_SWIPE] ?: true,
             swipeLeft = p[SWIPE_LEFT] ?: SwipeAction.MARK_READ,
             swipeRight = p[SWIPE_RIGHT] ?: SwipeAction.MOVE_TO,
+            confirmSwipeDelete = p[CONFIRM_SWIPE_DELETE] ?: true,
             deleteOtpAfterDays = p[DELETE_OTP_DAYS] ?: 0,
             deletePromoAfterDays = p[DELETE_PROMO_DAYS] ?: 0,
             deleteBlockedAfterDays = p[DELETE_BLOCKED_DAYS] ?: 0,
@@ -145,6 +148,7 @@ class Settings(private val context: Context) {
     suspend fun setFontSize(v: String) = set(FONT_SIZE, v)
     suspend fun setUse24h(on: Boolean) = set(USE_24H, on)
     suspend fun setChangeTabsOnSwipe(on: Boolean) = set(CHANGE_TABS_ON_SWIPE, on)
+    suspend fun setConfirmSwipeDelete(on: Boolean) = set(CONFIRM_SWIPE_DELETE, on)
     suspend fun setSwipeLeft(v: String) = set(SWIPE_LEFT, v)
     suspend fun setSwipeRight(v: String) = set(SWIPE_RIGHT, v)
     suspend fun setDeleteOtpAfterDays(v: Int) = set(DELETE_OTP_DAYS, v)
@@ -175,6 +179,7 @@ class Settings(private val context: Context) {
         val FONT_SIZE = stringPreferencesKey("font_size")
         val USE_24H = booleanPreferencesKey("use_24h")
         val CHANGE_TABS_ON_SWIPE = booleanPreferencesKey("change_tabs_on_swipe")
+        val CONFIRM_SWIPE_DELETE = booleanPreferencesKey("confirm_swipe_delete")
         val SWIPE_LEFT = stringPreferencesKey("swipe_left")
         val SWIPE_RIGHT = stringPreferencesKey("swipe_right")
         val DELETE_OTP_DAYS = intPreferencesKey("delete_otp_after_days")

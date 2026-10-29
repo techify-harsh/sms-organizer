@@ -94,7 +94,10 @@ class InboxViewModel : ViewModel() {
         return true
     }
 
-    fun deleteFamily(family: String) = io { actions.delete(listOf(family)) }
+    /** [then] gets the bin ids, on the IO thread, so the screen can offer Undo. */
+    fun deleteFamily(family: String, then: (List<Long>) -> Unit = {}) = io { then(actions.delete(listOf(family))) }
+    fun undoDelete(binIds: List<Long>) = io { Graph.recycleBin.restore(binIds) }
+    fun unarchive(family: String) = io { actions.archive(listOf(family), false) }
     fun moveFamily(family: String, category: String, moveFuture: Boolean) = io { actions.move(listOf(family), category, moveFuture) }
 
     fun setUnreadOnly(on: Boolean) = io { Graph.settings.setUnreadOnly(on) }

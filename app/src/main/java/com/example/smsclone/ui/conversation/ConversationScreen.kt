@@ -71,7 +71,7 @@ import com.example.smsclone.ui.theme.Space
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId: Long = -1, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
+fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId: Long = -1, typeNow: Boolean = false, onOpenQuickReplies: () -> Unit = {}, onNewReminder: (smsId: Long, family: String) -> Unit = { _, _ -> }) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -136,7 +136,8 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         var wasAtEnd = false
         snapshotFlow { Triple(listState.layoutInfo.viewportSize.height, listState.layoutInfo.totalItemsCount, listState.canScrollForward) }
             .collect { (height, count, canForward) ->
-                if (height < lastHeight && wasAtEnd) listState.scrollToItem(count - 1) else wasAtEnd = count > 0 && !canForward
+                // Seen from inside the measure pass (the keyboard opening), where scrollToItem throws; the request is safe there.
+                if (height < lastHeight && wasAtEnd) listState.requestScrollToItem(count - 1) else wasAtEnd = count > 0 && !canForward
                 lastHeight = height
             }
     }
@@ -208,6 +209,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         )
                     }
                     Composer(
+                        autoFocus = typeNow,
                         value = draft,
                         onValueChange = { draft = it },
                         onSend = {

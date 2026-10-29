@@ -226,8 +226,9 @@ fun SwipeSettingsScreen(vm: PrefsViewModel, onBack: () -> Unit) {
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.settings_swipe), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
             SettingsToggleRow(stringResource(R.string.swipe_change_tabs), stringResource(R.string.swipe_change_tabs_sub), p.changeTabsOnSwipe) { on -> vm.io { Graph.settings.setChangeTabsOnSwipe(on) } }
-            SettingsRow(stringResource(R.string.swipe_left), null, value = swipeLabel(p.swipeLeft), enabled = !p.changeTabsOnSwipe, chevron = false) { dialog = "left" }
-            SettingsRow(stringResource(R.string.swipe_right), null, value = swipeLabel(p.swipeRight), enabled = !p.changeTabsOnSwipe, chevron = false) { dialog = "right" }
+            SettingsRow(stringResource(R.string.swipe_left), null, value = swipeLabel(p.swipeLeft), chevron = false) { dialog = "left" }
+            SettingsRow(stringResource(R.string.swipe_right), null, value = swipeLabel(p.swipeRight), chevron = false) { dialog = "right" }
+            SettingsToggleRow(stringResource(R.string.swipe_confirm_delete), stringResource(R.string.swipe_confirm_delete_sub), p.confirmSwipeDelete) { on -> vm.io { Graph.settings.setConfirmSwipeDelete(on) } }
             Spacer(Modifier.height(Space.huge))
         }
     }

@@ -275,7 +275,7 @@ interface BackupDao {
 @Dao
 interface BinDao {
     @Insert
-    suspend fun insertAll(rows: List<BinnedSms>)
+    suspend fun insertAll(rows: List<BinnedSms>): List<Long>
 
     @Query("select * from bin order by deletedAt desc, date desc")
     fun observeAll(): Flow<List<BinnedSms>>

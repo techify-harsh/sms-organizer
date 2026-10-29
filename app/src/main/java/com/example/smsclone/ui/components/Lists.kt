@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,6 +58,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +90,8 @@ fun SelectableThreadRow(
     selectionMode: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    /** False when a wrapper reads the touches itself (hold-to-swipe); the row then keeps only the a11y actions. */
+    handleTouches: Boolean = true,
 ) {
     val c = AppTheme.colors
     val isUnread = unread > 0
@@ -99,9 +105,13 @@ fun SelectableThreadRow(
         Modifier
             .fillMaxWidth()
             .background(if (selected) c.surfaceTint else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(if (handleTouches) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
+                if (!handleTouches) {
+                    this.onClick(label = null) { onClick(); true }
+                    this.onLongClick(label = null) { onLongClick(); true }
+                }
                 if (selectionMode) { this.selected = selected; this.stateDescription = if (selected) "selected" else "not selected" }
             },
     ) {
@@ -203,7 +213,7 @@ fun SettingsRow(
 ) {
     val c = AppTheme.colors
     Column(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).semantics(mergeDescendants = true) {}) {
-        Row(
+        BoxWithConstraints { val valueMax = maxWidth * 0.4f; Row(
             Modifier.fillMaxWidth().heightIn(min = Size.settingsRow).padding(horizontal = Size.gutter, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -220,13 +230,14 @@ fun SettingsRow(
             }
             if (value != null) {
                 Spacer(Modifier.width(Space.sm))
-                Text(value, style = AppType.sm, color = c.textMuted)
+                // Capped, so a long value can never squeeze the title into a word per line.
+                Text(value, style = AppType.sm, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = valueMax))
             }
             if (chevron) {
                 Spacer(Modifier.width(Space.xs))
                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = c.iconMuted)
             }
-        }
+        } }
         HorizontalDivider(color = c.border, thickness = 1.dp, modifier = Modifier.padding(start = if (icon != null) Size.gutter + Size.iconSm + Space.lg else Size.gutter))
     }
 }

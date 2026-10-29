@@ -32,8 +32,11 @@ class F02OtpTest {
 
         h.selectTab("Updates")
         h.openThread("TSTOTP")
-        h.waitForDescription("Copy code 8 8 4 4 2 1")
-        h.button("Copy code 8 8 4 4 2 1").performClick()
+        h.waitForDescription("Copy OTP 8 8 4 4 2 1")
+        // A band across the bubble, big enough to hit: at least 48dp tall.
+        val band = h.button("Copy OTP 8 8 4 4 2 1").fetchSemanticsNode().size
+        org.junit.Assert.assertTrue("band ${band.height}px", band.height >= 48 * rule.activity.resources.displayMetrics.density - 1)
+        h.button("Copy OTP 8 8 4 4 2 1").performClick()
 
         val meta = runBlocking { Graph.db.messages().get(result.sms.id) }
         assertEquals("884421", meta?.otpCode)

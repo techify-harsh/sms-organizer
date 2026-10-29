@@ -14,6 +14,7 @@ import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -72,7 +73,7 @@ class Notifier(private val context: Context) {
                     .setChannelId(CHANNEL_TRANSACTIONS)
             }
             bill != null -> {
-                billContent(builder, bill, sms.body, thread, id)
+                billContent(builder, bill, sms.address, sms.body, thread, id)
             }
             other != null -> {
                 reminderContent(builder, other, sms.body, thread, id)
@@ -83,6 +84,8 @@ class Notifier(private val context: Context) {
                 val money = result.finance?.takeIf { it.kind == FinanceKind.TXN && it.amountPaise != null && it.direction != null }
                 if (money != null) {
                     moneyContent(builder, money, result.financeAccount ?: thread.displayName, sms.body)
+                } else if (thread.category == Category.PERSONAL) {
+                    personContent(builder, thread, sms.address, sms.body, id)
                 } else {
                     val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
                     builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
@@ -131,7 +134,7 @@ class Notifier(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
         val thread = ThreadMeta(0, family ?: "", r.vendor ?: r.title, family ?: "", Category.TRANSACTIONS, "default", lastMessageAt = 0, snippet = "", createdAt = 0, updatedAt = 0)
-        if (r.type == ReminderType.BILL) billContent(builder, r, sourceBody ?: "", thread, id) else reminderContent(builder, r, sourceBody ?: "", thread, id)
+        if (r.type == ReminderType.BILL) billContent(builder, r, null, sourceBody ?: "", thread, id) else reminderContent(builder, r, sourceBody ?: "", thread, id)
         NotificationManagerCompat.from(context).notify(id, builder.build())
     }
 
@@ -163,6 +166,37 @@ class Notifier(private val context: Context) {
      * drops colour and bold from a standard title; the plain title and text still go on the builder for the lock screen,
      * the group summary and accessibility.
      */
+    /**
+     * A message from a person: one row with Call (only when there is a number) and Text inside the view, as Harsh asked:
+     * Samsung shows system actions only once a notification is expanded. The expanded copy has the whole message,
+     * with Reply, Delete and Mark read under it. Costs MessagingStyle's avatar and the shade's Conversations section.
+     */
+    private fun personContent(builder: NotificationCompat.Builder, thread: ThreadMeta, address: String, body: String, id: Int) {
+        val number = callNumber(address, body)
+        fun row(lines: Int) = RemoteViews(context.packageName, R.layout.notification_sms).apply {
+            setTextViewText(R.id.sms_from, thread.displayName)
+            setTextViewText(R.id.sms_body, body)
+            setInt(R.id.sms_body, "setMaxLines", lines)
+            if (number != null) {
+                setViewVisibility(R.id.sms_call, View.VISIBLE)
+                setContentDescription(R.id.sms_call, context.getString(R.string.action_call_number, number))
+                setOnClickPendingIntent(R.id.sms_call, dial(number, id))
+            }
+            setOnClickPendingIntent(R.id.sms_text, openThread(thread.senderFamily, id, typeNow = true))
+        }
+        builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(row(1))
+            .setCustomBigContentView(row(12))
+            .setContentTitle(thread.displayName)
+            .setContentText(body)
+    }
+
+    private fun dial(number: String, id: Int): PendingIntent = PendingIntent.getActivity(
+        context, id * 11 + 10,
+        Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun moneyContent(builder: NotificationCompat.Builder, e: FinanceEvent, account: String, body: String) {
         val debit = e.direction == "debit"
         val amount = (if (debit) "- " else "+ ") + Extractors.rupees(e.amountPaise ?: 0)
@@ -190,14 +224,17 @@ class Notifier(private val context: Context) {
             .setContentText(from)
     }
 
-    private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, body: String, thread: ThreadMeta, id: Int) {
-        val amount = bill.amountPaise?.let { Extractors.rupees(it) }
-        val title = listOfNotNull(amount, bill.title).joinToString(" · ")
+    /**
+     * Harsh (0.2.2): on arrival the title is the sender exactly as received, like the original, and our summary is the
+     * text, the full SMS under it. The due-date reminder later has no sender ([address] null): the summary is its title.
+     */
+    private fun billContent(builder: NotificationCompat.Builder, bill: Reminder, address: String?, body: String, thread: ThreadMeta, id: Int) {
         val due = bill.dueAt?.let { context.getString(R.string.reminder_due_on, TimeText.dateLabel(context, it)) }
-        val line2 = listOfNotNull(due, bill.subtitle).joinToString(" · ")
-        builder.setContentTitle(title)
-            .setContentText(line2)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isBlank()) line2 else "$line2\n$body"))
+        val summary = billSummary(bill.amountPaise?.let { Extractors.rupees(it) }, bill.title, due, bill.subtitle)
+        if (address != null) builder.setContentTitle(address).setContentText(summary.joinToString(" · "))
+        else builder.setContentTitle(summary.first()).setContentText(summary.drop(1).joinToString(" · "))
+        builder
+            .setStyle(NotificationCompat.BigTextStyle().bigText((summary + body).filter { it.isNotBlank() }.joinToString("\n")))
             .setChannelId(CHANNEL_REMINDERS)
             .addAction(0, context.getString(R.string.action_forward), forward(body, id))
             .addAction(0, context.getString(R.string.action_pay), pay(bill, thread, id))
@@ -243,13 +280,14 @@ class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
 
-    /** Fix #2: carries the message id, so a tap lands on that message rather than wherever the chat was. */
-    private fun openThread(family: String, id: Int, smsId: Long = -1): PendingIntent = PendingIntent.getActivity(
-        context, id,
+    /** Fix #2: carries the message id, so a tap lands on that message rather than wherever the chat was. [typeNow]: the keyboard comes up. */
+    private fun openThread(family: String, id: Int, smsId: Long = -1, typeNow: Boolean = false): PendingIntent = PendingIntent.getActivity(
+        context, if (typeNow) id * 11 + 9 else id,
         Intent(context, MainActivity::class.java)
             .setAction(MainActivity.ACTION_OPEN_THREAD)
             .putExtra(MainActivity.EXTRA_FAMILY, family)
             .putExtra(MainActivity.EXTRA_SMS_ID, smsId)
+            .putExtra(MainActivity.EXTRA_TYPE, typeNow)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
@@ -309,6 +347,23 @@ class Notifier(private val context: Context) {
     }
 
     companion object {
+        /**
+         * A bill notification's summary, two lines: "₹2,33,937.67 · ICICI Bank credit card" and "Due 5 Nov · Card ending 5000".
+         * Harsh listed those four fields only, so the minimum due stays in the SMS below it (and in Reminders), not here.
+         */
+        fun billSummary(amount: String?, title: String, due: String?, subtitle: String?): List<String> {
+            val rest = subtitle?.split(" · ")?.filterNot { it.startsWith("Min due") }.orEmpty()
+            return listOf(listOfNotNull(amount, title).joinToString(" · "), (listOfNotNull(due) + rest).joinToString(" · ")).filter { it.isNotBlank() }
+        }
+
+        /** An Indian mobile number in running text: +91 or 0 optional, then 10 digits, spaces or a dash allowed after five. */
+        private val PHONE_IN_TEXT = Regex("""(?<![\d+])(?:\+91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)""")
+
+        /** What the notification's Call dials: the sender when it is a phone number, else the first mobile number in the SMS. */
+        fun callNumber(address: String, body: String): String? =
+            if (com.example.smsclone.data.sms.SenderNormalizer.normalize(address).isPhone) address
+            else PHONE_IN_TEXT.find(body)?.value?.filter { it.isDigit() || it == '+' }
+
         const val CHANNEL_PERSONAL = "personal"
         const val CHANNEL_TRANSACTIONS = "transactions"
         const val CHANNEL_PROMOTIONS = "promotions"
