@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Inbox Clone</string>
+    <string name="app_name">SMS Desk</string>
 
     <string name="title_messages">Messages</string>
     <string name="title_reminders">Reminders</string>
@@ -21,7 +21,7 @@
     <string name="tab_reminders_history">History</string>
 
     <string name="empty_personal">Nothing from people yet. Messages from contacts and numbers land here.</string>
-    <string name="empty_finance">No transactions yet. Bank and card alerts, UPI, EMIs, investments and bills will collect here.</string>
+    <string name="empty_finance">Bank, card and UPI alerts from registered bank IDs land here.</string>
     <string name="empty_transactions">No updates yet. Codes, orders, deliveries and bookings will collect here.</string>
     <string name="empty_promotions">No offers yet. Promotional messages are kept here, out of your way.</string>
     <string name="empty_starred">Star a message to keep it handy. Long-press any message and tap the star.</string>
@@ -49,7 +49,7 @@
     <string name="action_copy">Copy</string>
     <string name="action_delete">Delete</string>
     <string name="action_call">Call</string>
-    <string name="action_set_default">Make this your SMS app</string>
+    <string name="action_set_default">Set SMS Desk as your SMS app</string>
     <string name="action_fix">Fix</string>
     <string name="action_pay">Pay</string>
     <string name="action_forward">Forward</string>
@@ -86,7 +86,7 @@
     <string name="state_suggestions_closed">No suggestions</string>
     <string name="me">Me</string>
 
-    <string name="banner_not_default">This app is not your SMS app, so new messages will not arrive here.</string>
+    <string name="banner_not_default">SMS Desk isn\'t your SMS app, so new messages won\'t reach it.</string>
     <string name="banner_notifications_off">Notifications are turned off. You will miss new messages and codes.</string>
     <string name="banner_exact_alarms_off">Reminders may run late. Allow alarms so bills are flagged on time.</string>
     <string name="action_allow">Allow</string>
@@ -175,7 +175,7 @@
     <string name="notif_check_not_default">Not the SMS app, so no messages arrive here.</string>
 
     <string name="about_version">Version %1$s</string>
-    <string name="about_privacy">Your messages stay on this phone. There is no account, no server and no analytics. Nothing is uploaded unless you choose to back up to your own Google Drive.</string>
+    <string name="about_privacy">Your messages stay on this phone. No account, no server, no analytics, and no internet permission. Backups go only to a folder you pick.</string>
     <string name="about_sorting">Messages are sorted by rules that run on the device: the sender header, a few keywords, and the moves you make.</string>
     <string name="about_open_source">Built in the open. The source and licence will be published with the first release.</string>
 
@@ -260,8 +260,6 @@
     <string name="backup_auto_off">Off</string>
     <string name="backup_auto_daily">Daily</string>
     <string name="backup_auto_weekly">Weekly</string>
-    <string name="backup_drive">Google Drive</string>
-    <string name="backup_drive_sub">Comes with the release build; needs its own sign-in setup</string>
     <string name="backup_done">Backed up %1$d messages (%2$s)</string>
     <string name="restore_done">Restored %1$d messages, %2$d were already here</string>
     <string name="backup_failed">Could not write the backup: %1$s</string>
@@ -292,7 +290,7 @@
     <string name="theme_title">Theme</string>
     <string name="theme_classic">Classic</string>
     <string name="theme_midnight">Midnight</string>
-    <string name="theme_teal">Teal</string>
+    <string name="theme_plum">Plum</string>
     <string name="theme_rose">Rose</string>
     <string name="theme_apricot">Apricot</string>
     <string name="action_apply">Apply</string>
@@ -369,15 +367,17 @@
     <string name="attach_note">The contact goes as a vCard in the text of the message. This app does not send MMS, so there is no file attachment; most phones still offer to save it.</string>
     <string name="attach_empty">No contact matches</string>
     <string name="attach_permission">Allow access to contacts to pick one</string>
-    <string name="pitch_one_title">Sorted before you look</string>
-    <string name="pitch_one_body">People, Updates and Offers each get their own tab. Codes, bills and bookings are pulled out so you do not have to dig.</string>
+    <string name="pitch_one_title">Know who really sent it</string>
+    <string name="pitch_one_body">Every message shows its sender ID as it arrived. Fakes of your bank are marked in red.</string>
     <string name="pitch_two_title">Stays on this phone</string>
-    <string name="pitch_two_body">Sorting happens on the device. No account, no server, no ads. Backups go only where you put them.</string>
+    <string name="pitch_two_body">No account, no server, no internet permission. Your messages, balances and rules never leave the phone.</string>
+    <string name="pitch_three_title">Your money, from your SMS</string>
+    <string name="pitch_three_body">Balances, card dues and spends, read from your bank alerts. Each shows the date it came from.</string>
     <string name="pitch_page">Page %1$d of %2$d</string>
 
     <!-- Fix #1: notification health check -->
     <string name="health_missed">A message from %1$s at %2$s came in without an alert. %3$s</string>
-    <string name="health_now">Alerts may not reach you. %1$s</string>
+    <string name="health_now">You may miss alerts. %1$s</string>
     <string name="health_permission">The app is not allowed to show notifications.</string>
     <string name="health_app_blocked">Notifications for this app are turned off in phone settings.</string>
     <string name="health_channel_off">The %1$s category is turned off in phone settings.</string>
@@ -440,12 +440,12 @@
     <!-- Finance tab: per-account, per-card and per-wallet balances read from bank SMS -->
     <string name="title_finance">Finance</string>
     <string name="finance_show_balance">Show balance</string>
-    <string name="finance_show_balance_hint">Read from your bank SMS. The real balance may differ.</string>
+    <string name="finance_show_balance_hint">From your latest bank SMS. Your bank app has the exact figure.</string>
     <string name="finance_accounts">Accounts</string>
     <string name="finance_cards">Credit cards</string>
     <string name="finance_wallets">Wallets</string>
     <string name="finance_other">Not matched to an account</string>
-    <string name="finance_footer">Your SMS stay on this phone. Nothing is uploaded.</string>
+    <string name="finance_footer">Read on this phone from your bank SMS. Nothing is uploaded.</string>
     <string name="finance_empty">No bank, card or wallet SMS yet. Balances show here once your bank texts you.</string>
     <string name="finance_hidden">₹ ••••</string>
     <string name="finance_no_balance">No balance in SMS</string>

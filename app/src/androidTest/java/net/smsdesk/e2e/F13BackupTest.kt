@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
 import net.smsdesk.data.db.ReminderStatus
+import net.smsdesk.domain.backup.Backup
 import net.smsdesk.data.sms.SenderNormalizer
 import net.smsdesk.ui.MainActivity
 import kotlinx.coroutines.runBlocking
@@ -131,6 +132,17 @@ class F13BackupTest {
         }
     }
 
+    /** A file the app wrote under its old package id restores in SMS Desk: that is how a user's data moves over. */
+    @Test
+    fun bk_h5_aFileFromBeforeTheRenameRestores() {
+        val number = h.number("1305")
+        val file = JSONObject().put("format", Backup.FORMAT_BEFORE_RENAME).put("version", 3)
+            .put("messages", org.json.JSONArray().put(JSONObject().put("address", number).put("body", "Written by the old app").put("date", System.currentTimeMillis()).put("type", 1).put("read", true)))
+        val restored = runBlocking { Graph.backup.restore(ByteArrayInputStream(file.toString().toByteArray())) }
+        assertEquals(1, restored.added)
+        h.waitFor(10_000, "row in") { h.providerRows(number).size == 1 }
+    }
+
     @Test
     fun bk_n1_garbageIsRefused() {
         try { runBlocking { Graph.backup.restore(ByteArrayInputStream("{\"format\":\"something-else\"}".toByteArray())) }; fail("accepted a foreign file") } catch (e: IllegalStateException) { assertTrue(e.message!!.contains("not a backup")) }
@@ -145,6 +157,7 @@ class F13BackupTest {
         h.waitForText("Back up to a file")
         h.assertClickablesLabelled("backup")
         h.waitFor(5_000, "last backup shown") { rule.onAllNodesWithText("Last backup: Never").fetchSemanticsNodes().isEmpty() }
-        h.waitForText("Google Drive")
+        // No Google Drive row until Drive backup exists: the app has no internet permission.
+        assertEquals(0, rule.onAllNodesWithText("Google Drive").fetchSemanticsNodes().size)
     }
 }

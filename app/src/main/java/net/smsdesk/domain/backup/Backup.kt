@@ -50,6 +50,9 @@ class Backup(
     class FolderUnavailable(message: String) : IllegalStateException(message)
 
     companion object {
+        const val FORMAT = "smsdesk-backup"
+        /** What 0.1 to 0.3.1 wrote, under the old package id. Read forever: it is how data moves to net.smsdesk. */
+        const val FORMAT_BEFORE_RENAME = "inbox-clone-backup"
         const val PREFIX = "inbox-backup-"
         const val KEEP = 3
     }
@@ -57,7 +60,7 @@ class Backup(
 
     suspend fun export(out: OutputStream): Summary {
         val root = JSONObject()
-        root.put("format", "inbox-clone-backup")
+        root.put("format", FORMAT)
         root.put("version", 3) // 2: chats keyed by the exact sender ID (0.3); 3: stars, bin, settings, scheduled, closed reminders, SIM
         root.put("createdAt", System.currentTimeMillis())
         val messages = JSONArray()
@@ -165,7 +168,7 @@ class Backup(
         if (!SmsStore.isDefaultSmsApp(context)) error("not the SMS app")
         val text = input.bufferedReader().use { it.readText() }
         val root = JSONObject(text)
-        if (root.optString("format") != "inbox-clone-backup") error("not a backup file")
+        if (root.optString("format") !in setOf(FORMAT, FORMAT_BEFORE_RENAME)) error("not a backup file")
         val existing = HashSet<String>()
         for (m in store.all()) existing += key(m.address, m.body, m.date)
         val messages = root.optJSONArray("messages") ?: JSONArray()

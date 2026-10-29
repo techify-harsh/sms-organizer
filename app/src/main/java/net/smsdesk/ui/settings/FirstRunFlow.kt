@@ -43,7 +43,7 @@ import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
 
-private const val PITCH_PAGES = 2
+private const val PITCH_PAGES = 3
 
 /** S02 then S02b: two pages in our own words, then the backup check. Skip on a pitch page goes straight to the check. */
 @Composable
@@ -65,7 +65,12 @@ fun FirstRunFlow(onDone: () -> Unit) {
 @Composable
 private fun PitchPage(page: Int, onNext: () -> Unit, onBack: () -> Unit, onSkip: () -> Unit) {
     val c = AppTheme.colors
-    val (title, body) = if (page == 0) R.string.pitch_one_title to R.string.pitch_one_body else R.string.pitch_two_title to R.string.pitch_two_body
+    // The three pillars: who sent it, where it stays, what it says about your money.
+    val (title, body) = when (page) {
+        0 -> R.string.pitch_one_title to R.string.pitch_one_body
+        1 -> R.string.pitch_two_title to R.string.pitch_two_body
+        else -> R.string.pitch_three_title to R.string.pitch_three_body
+    }
     val pageLabel = stringResource(R.string.pitch_page, page + 1, PITCH_PAGES)
     Scaffold(containerColor = c.bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).padding(Space.xxl)) {

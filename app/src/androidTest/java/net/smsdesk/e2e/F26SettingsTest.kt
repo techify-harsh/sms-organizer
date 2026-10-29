@@ -107,10 +107,10 @@ class F26SettingsTest {
         rule.onNodeWithText("Theme").performScrollTo().performClick()
         h.waitForText("Apply")
         h.assertClickablesLabelled("theme sheet")
-        h.radio("Teal").performClick()
+        h.radio("Plum").performClick()
         rule.onNodeWithText("Apply").performClick()
-        h.waitFor(5_000, "teal") { h.prefs().theme == ThemeName.TEAL }
-        h.waitForText("Teal")
+        h.waitFor(5_000, "plum") { h.prefs().theme == ThemeName.PLUM }
+        h.waitForText("Plum")
         rule.onNodeWithText("Follow the system light or dark mode").performScrollTo().performClick()
         h.waitFor(5_000, "system on") { h.prefs().useSystemTheme }
     }
@@ -119,17 +119,20 @@ class F26SettingsTest {
     fun fr_h1_firstRunPageShowsOnceAndSkips() {
         runBlocking { Graph.settings.setFirstRunDone(false) }
         rule.activityRule.scenario.recreate()
-        // S02: two pitch pages with Next and Back, then the backup check.
-        h.waitForText("Sorted before you look")
+        // S02: three pitch pages (trust, privacy, money) with Next and Back, then the backup check.
+        h.waitForText("Know who really sent it")
         h.assertClickablesLabelled("first-run pitch page 1")
         h.screenshot("S02-pitch-1")
         rule.onNodeWithText("Next").performClick()
         h.waitForText("Stays on this phone")
         h.screenshot("S02-pitch-2")
         rule.onNodeWithText("Back").performClick()
-        h.waitForText("Sorted before you look")
+        h.waitForText("Know who really sent it")
         rule.onNodeWithText("Next").performClick()
         h.waitForText("Stays on this phone")
+        rule.onNodeWithText("Next").performClick()
+        h.waitForText("Your money, from your SMS")
+        h.screenshot("S02-pitch-3")
         rule.onNodeWithText("Next").performClick()
         h.waitForText("Got a backup?")
         rule.onNodeWithText("Skip").performClick()
@@ -138,15 +141,15 @@ class F26SettingsTest {
         rule.activityRule.scenario.recreate()
         h.waitForText("Messages")
         assertEquals(0, rule.onAllNodesWithText("Got a backup?").fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText("Sorted before you look").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("Know who really sent it").fetchSemanticsNodes().size)
     }
 
     @Test
     fun fr_e1_skipOnThePitchGoesStraightToTheBackupCheck() {
         runBlocking { Graph.settings.setFirstRunDone(false) }
         rule.activityRule.scenario.recreate()
-        h.waitForText("Sorted before you look")
-        h.waitForDescription("Page 1 of 2")
+        h.waitForText("Know who really sent it")
+        h.waitForDescription("Page 1 of 3")
         rule.onNodeWithText("Skip").performClick()
         h.waitForText("Got a backup?")
         assertEquals(false, h.prefs().firstRunDone)

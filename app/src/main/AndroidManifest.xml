@@ -25,7 +25,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SmsClone">
+        android:theme="@style/Theme.SmsDesk">
 
         <!-- Compose redraws on rotation itself, so the activity is not recreated: the keyboard (which Android 17 no
              longer restores), the draft and the scroll position all stay. Android 16 forces rotation on large screens. -->

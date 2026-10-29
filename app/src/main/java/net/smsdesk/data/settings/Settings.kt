@@ -19,8 +19,8 @@ import org.json.JSONObject
 
 private val Context.prefs: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-object ThemeName { const val CLASSIC = "classic"; const val MIDNIGHT = "midnight"; const val TEAL = "teal"; const val ROSE = "rose"; const val APRICOT = "apricot"
-    val ALL = listOf(CLASSIC, MIDNIGHT, TEAL, ROSE, APRICOT) }
+object ThemeName { const val CLASSIC = "classic"; const val MIDNIGHT = "midnight"; const val PLUM = "plum"; const val ROSE = "rose"; const val APRICOT = "apricot"
+    val ALL = listOf(CLASSIC, MIDNIGHT, PLUM, ROSE, APRICOT) }
 object FontSize { const val SMALL = "small"; const val NORMAL = "normal"; const val LARGE = "large"; val ALL = listOf(SMALL, NORMAL, LARGE) }
 object SwipeAction { const val NONE = "none"; const val MARK_READ = "mark_read"; const val MARK_UNREAD = "mark_unread"; const val MOVE_TO = "move_to"; const val ARCHIVE = "archive"; const val DELETE = "delete"
     val ALL = listOf(NONE, MARK_READ, MARK_UNREAD, MOVE_TO, ARCHIVE, DELETE) }

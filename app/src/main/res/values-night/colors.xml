@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The dark shade: the light accent is too dark to read on it, so a lighter blue and a light grey. -->
+<!-- The dark shade: the light accent is too dark to read on it, so the dark-mode teal and a light grey. -->
 <resources>
-    <color name="notif_action">#FF7F98FF</color>
+    <color name="notif_action">#FF5CC3BF</color>
     <color name="notif_action_muted">#FFB8BCC6</color>
 </resources>

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder: three sorted lines, our own drawing, white on black (Harsh, 28 Oct). replica-brand replaces it. -->
+<!-- SMS Desk launcher foreground: three sorted lines, the shortest marigold. Inside the 66dp safe circle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#FFFFFFFF"
         android:pathData="M32,38h44a4,4 0 0 1 0,8h-44a4,4 0 0 1 0,-8z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#FFFFFFFF"
         android:pathData="M32,50h32a4,4 0 0 1 0,8h-32a4,4 0 0 1 0,-8z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#FFF2A93B"
         android:pathData="M32,62h20a4,4 0 0 1 0,8h-20a4,4 0 0 1 0,-8z" />
 </vector>

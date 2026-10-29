@@ -1,6 +1,6 @@
-# SMS Organizer (clone)
+# SMS Desk
 
-An Android SMS app built to replace Microsoft SMS Organizer, which is being shut down. It sorts messages into People, Transactions, Updates, Offers and Starred, pulls reminders (bills, trips, OTPs) out of SMS, and shows bank balances per account and card on a Finance page.
+A private SMS app for India (id `net.smsdesk`, site smsdesk.net). It shows every sender ID as it arrived and flags look-alikes of your bank, sorts messages into People, Transactions, Updates, Offers and Starred, pulls reminders (bills, trips, OTPs) out of SMS, and shows bank balances per account and card on a Finance page.
 
 This is for personal use. It is not on the Play Store and is not supported for anyone else.
 
@@ -37,9 +37,9 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 The release build is signed only when these four properties are set in `~/.gradle/gradle.properties` (outside the repo):
 
 ```properties
-SMSORG_STORE_FILE=/absolute/path/to/sms-organizer-release.jks
+SMSORG_STORE_FILE=/absolute/path/to/your-release-key.jks
 SMSORG_STORE_PASSWORD=...
-SMSORG_KEY_ALIAS=sms-organizer
+SMSORG_KEY_ALIAS=your-key-alias
 SMSORG_KEY_PASSWORD=...
 ```
 
@@ -64,6 +64,15 @@ Then open the app and accept the prompt to make it the default SMS app.
 Why adb: in India, Play Protect blocks apps that ask for SMS permissions when they are installed from a browser, a chat app or a file manager. An `adb install` is not blocked.
 
 The debug and release builds have different ids, so they install side by side. Only one can be the default SMS app. Each keeps its own data (moves, stars, rules, bin); the SMS themselves are in the phone's store and both read them.
+
+## Moving from the old app id
+
+Up to 0.3.1 the app was `com.example.smsclone`. Android treats the new id as a new app, so its own data (pins, stars, moves, rules, blocked senders, the bin, settings) moves over through a backup file. The SMS themselves stay in the phone's store.
+
+1. In the old app (0.3.1 or later): Settings › Backup › Back up now, to a folder outside any synced cloud folder.
+2. Install SMS Desk next to it, open it, and make it the SMS app.
+3. Settings › Backup › Restore, pick the file. Check pins, stars, rules and the blocked list against the old app.
+4. Turn off the old app's notifications; uninstall it once you are happy. Until then you can switch back to it.
 
 ## Tests
 

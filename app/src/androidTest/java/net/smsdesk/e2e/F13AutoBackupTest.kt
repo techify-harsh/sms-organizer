@@ -72,7 +72,7 @@ class F13AutoBackupTest {
         val wm = WorkManager.getInstance(rule.activity)
         assertTrue(wm.getWorkInfosForUniqueWork("auto_backup").get().any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING })
         val json = JSONObject(backups().first().readText())
-        assertEquals("inbox-clone-backup", json.getString("format"))
+        assertEquals(Backup.FORMAT, json.getString("format"))
         val bodies = json.getJSONArray("messages").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("body") } }
         assertTrue("seeded message is in the file", "Keep this one in the backup" in bodies)
 

@@ -1,4 +1,4 @@
-// Compose theme for the clone. This is the Android equivalent of the Tailwind
+// Compose theme for SMS Desk. This is the Android equivalent of the Tailwind
 // mapping: every composable reads these roles, never a raw hex. Values come
 // from tokens.json; replica-brand changes them here and there together.
 // Drop into app/src/main/java/<package>/ui/theme/ when replica-build scaffolds the project.
@@ -23,65 +23,65 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ---- colour roles (light) ----
+// ---- colour roles (light): SMS Desk, vault teal on cool slate (replica/design/tokens-brand.json) ----
 object LightTokens {
     val bg = Color(0xFFFFFFFF)
-    val bgEmpty = Color(0xFFF9F9F9)
-    val surface = Color(0xFFF3F2F1)
-    val surfaceComposer = Color(0xFFFAF9F8)
-    val surfaceTint = Color(0xFFEEF1FB)
-    val surfaceBar = Color(0xFFF4F7FE)
-    val border = Color(0xFFE1DFDD)
-    val borderInput = Color(0xFF767676)
-    val text = Color(0xFF1B1A19)
-    val textSecondary = Color(0xFF3B3A39)
-    val textMuted = Color(0xFF605E5C)
-    val iconMuted = Color(0xFF767676)
-    val accent = Color(0xFF3457F0)
-    val accentSoft = Color(0xFFCFD7FF)
+    val bgEmpty = Color(0xFFF6F8F9)
+    val surface = Color(0xFFEEF2F3)
+    val surfaceComposer = Color(0xFFF7F9FA)
+    val surfaceTint = Color(0xFFE7F3F2)
+    val surfaceBar = Color(0xFFF1F8F7)
+    val border = Color(0xFFDBE2E5)
+    val borderInput = Color(0xFF6E777D)
+    val text = Color(0xFF14191C)
+    val textSecondary = Color(0xFF353D42)
+    val textMuted = Color(0xFF58626A)
+    val iconMuted = Color(0xFF6E777D)
+    val accent = Color(0xFF0B6468)
+    val accentSoft = Color(0xFFC9E8E6)
     val onAccent = Color(0xFFFFFFFF)
-    val danger = Color(0xFFC4262A)
-    val success = Color(0xFF1F7A4D)
-    val warning = Color(0xFFA35A00)
-    val avatarText = Color(0xFF605E5C)
+    val danger = Color(0xFFB42323)
+    val success = Color(0xFF1D7448)
+    val warning = Color(0xFF8F5200)
+    val avatarText = Color(0xFF4A545B)
     val avatars = listOf(
-        Color(0xFFFCEEE9), Color(0xFFE9F0F9), Color(0xFFE6EBFF),
-        Color(0xFFE8F2FC), Color(0xFFD6F0F0), Color(0xFFF0E9F7),
+        Color(0xFFFBE9E2), Color(0xFFE3EEF8), Color(0xFFE5F2EE),
+        Color(0xFFF6EDD9), Color(0xFFD9EFEF), Color(0xFFEFE6F4),
     )
 }
 
-// ---- colour roles (dark, "Midnight": true black for OLED, like the original) ----
+// ---- colour roles (dark, "Midnight": near-black, kind to OLED) ----
 object DarkTokens {
-    val bg = Color(0xFF000000)
-    val bgEmpty = Color(0xFF000000)
-    val surface = Color(0xFF201F1E)
-    val surfaceComposer = Color(0xFF201F1E)
-    val surfaceTint = Color(0xFF1B1B30)
-    val surfaceBar = Color(0xFF1B1B30)
-    val border = Color(0xFF3B3A39)
-    val borderInput = Color(0xFF8A8886)
-    val text = Color(0xFFE1DFDD)
-    val textSecondary = Color(0xFFE1DFDD)
-    val textMuted = Color(0xFFA19F9D)
-    val iconMuted = Color(0xFFA19F9D)
-    val accent = Color(0xFF52699F)
-    val accentLink = Color(0xFF80A0F0)
-    val accentSoft = Color(0xFF2B3A5E)
-    val onAccent = Color(0xFFFFFFFF)
-    val danger = Color(0xFFF1707B)
+    val bg = Color(0xFF0B0F11)
+    val bgEmpty = Color(0xFF0B0F11)
+    val surface = Color(0xFF172024)
+    val surfaceComposer = Color(0xFF172024)
+    val surfaceTint = Color(0xFF10272A)
+    val surfaceBar = Color(0xFF10272A)
+    val border = Color(0xFF2B363B)
+    val borderInput = Color(0xFF8A949A)
+    val text = Color(0xFFE4E9EB)
+    val textSecondary = Color(0xFFE4E9EB)
+    val textMuted = Color(0xFFA0ABB1)
+    val iconMuted = Color(0xFFA0ABB1)
+    val accent = Color(0xFF5CC3BF)
+    val accentLink = Color(0xFF7FD6D1)
+    val accentSoft = Color(0xFF123C3E)
+    val onAccent = Color(0xFF04201F)
+    val danger = Color(0xFFFF8C86)
     val success = Color(0xFF6CCB8E)
-    val warning = Color(0xFFE0A35A)
-    val avatarText = Color(0xFFE1DFDD)
+    val warning = Color(0xFFF0B55A)
+    val avatarText = Color(0xFFE4E9EB)
     val avatars = listOf(
-        Color(0xFF36190F), Color(0xFF14233A), Color(0xFF1A1F3D),
-        Color(0xFF12283A), Color(0xFF0F2F2F), Color(0xFF2A1F3A),
+        Color(0xFF3A1F16), Color(0xFF14263A), Color(0xFF12302A),
+        Color(0xFF33290F), Color(0xFF0F2F2F), Color(0xFF2A1F3A),
     )
 }
 
-// ---- accent palettes for the Teal / Rose / Apricot themes (light base, accent roles swapped) ----
+// ---- accent palettes for the Plum / Rose / Apricot themes (light base, accent roles swapped) ----
 object AccentTokens {
     data class Accent(val accent: Color, val accentSoft: Color, val surfaceTint: Color, val surfaceBar: Color)
-    val teal = Accent(Color(0xFF0F766E), Color(0xFFCCEFEA), Color(0xFFEAF7F5), Color(0xFFF0FAF8))
+    val plum = Accent(Color(0xFF7A3B8C), Color(0xFFECDCF2), Color(0xFFF5EDF8), Color(0xFFF9F4FB))
     val rose = Accent(Color(0xFFBE185D), Color(0xFFFBD5E5), Color(0xFFFCEEF4), Color(0xFFFEF3F8))
     val apricot = Accent(Color(0xFFC2410C), Color(0xFFFCDCC9), Color(0xFFFDF0E8), Color(0xFFFEF5EF))
 }
@@ -152,11 +152,14 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
 )
 
-/** Picks the colour set for a theme name: midnight is the dark set; teal, rose and apricot re-tint the light set. */
+/**
+ * Picks the colour set for a theme name: midnight is the dark set; plum, rose and apricot re-tint the light set.
+ * "teal" (a 0.3 theme) is now the classic set, which is teal.
+ */
 fun colorsFor(theme: String, systemDark: Boolean, useSystem: Boolean): AppColors {
     if (useSystem) return if (systemDark) DarkColors else LightColors
     val a = when (theme) {
-        "teal" -> AccentTokens.teal
+        "plum" -> AccentTokens.plum
         "rose" -> AccentTokens.rose
         "apricot" -> AccentTokens.apricot
         "midnight" -> return DarkColors

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Colours for RemoteViews, which cannot read the Compose theme. Accent mirrors LightTokens.accent in Theme.kt. -->
+<!-- Colours for RemoteViews, which cannot read the Compose theme. Accent mirrors LightTokens.accent in Theme.kt (vault teal). -->
 <resources>
-    <color name="notif_action">#FF3457F0</color>
+    <color name="notif_action">#FF0B6468</color>
     <color name="notif_action_muted">#FF6B6F7A</color>
 </resources>

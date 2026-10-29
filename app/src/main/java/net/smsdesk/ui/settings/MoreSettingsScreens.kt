@@ -150,7 +150,7 @@ fun swipeLabel(v: String): String = when (v) {
 
 @Composable
 fun themeLabel(v: String): String = when (v) {
-    ThemeName.MIDNIGHT -> stringResource(R.string.theme_midnight); ThemeName.TEAL -> stringResource(R.string.theme_teal)
+    ThemeName.MIDNIGHT -> stringResource(R.string.theme_midnight); ThemeName.PLUM -> stringResource(R.string.theme_plum)
     ThemeName.ROSE -> stringResource(R.string.theme_rose); ThemeName.APRICOT -> stringResource(R.string.theme_apricot); else -> stringResource(R.string.theme_classic)
 }
 
@@ -323,7 +323,7 @@ fun ThemeSheet(current: String, onApply: (String) -> Unit, onDismiss: () -> Unit
             Column(Modifier.selectableGroup()) {
                 ThemeName.ALL.forEach { name ->
                     val swatch = when (name) {
-                        ThemeName.MIDNIGHT -> DarkColors.bg; ThemeName.TEAL -> AccentTokens.teal.accent
+                        ThemeName.MIDNIGHT -> DarkColors.bg; ThemeName.PLUM -> AccentTokens.plum.accent
                         ThemeName.ROSE -> AccentTokens.rose.accent; ThemeName.APRICOT -> AccentTokens.apricot.accent; else -> LightColors.accent
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -414,7 +414,6 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
                         .onFailure { e -> withContext(Dispatchers.IO) { Graph.settings.setBackupError(System.currentTimeMillis(), Graph.notifier.backupFailureReason(e)) } }
                 }
             }
-            SettingsRow(stringResource(R.string.backup_drive), stringResource(R.string.backup_drive_sub), enabled = false, chevron = false) {}
             Spacer(Modifier.height(Space.huge))
         }
     }
