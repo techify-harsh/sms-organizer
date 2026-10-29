@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -105,6 +106,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
     // Fix #2: opened from a notification, land on that message (once it is in the list) and light it briefly.
     var focusPending by rememberSaveable { mutableStateOf(focusSmsId > 0) }
     var highlighted by remember { mutableStateOf<Long?>(null) }
+    var landed by remember { mutableStateOf(false) }
     LaunchedEffect(ui.messages.size) {
         val focusAt = if (focusPending) itemIndexOf(ui.messages, focusSmsId) else -1
         when {
@@ -116,10 +118,27 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
             focusPending && !ui.loaded -> Unit // wait for the list; the row was written before the notification
             else -> {
                 focusPending = false
-                if (ui.messages.isNotEmpty()) listState.animateScrollToItem(ui.messages.size + 1)
+                // The last row, counting the day separators: a long chat over many days opened in the middle when only
+                // messages were counted. The first landing jumps; a message that arrives while the chat is open slides in.
+                if (ui.messages.isNotEmpty()) {
+                    val last = lastItemIndex(ui.messages, scheduled.size)
+                    if (landed) listState.animateScrollToItem(last) else listState.scrollToItem(last)
+                    landed = true
+                }
             }
         }
         vm.markRead()
+    }
+    // Stay at the bottom when the list gets shorter under it: the quick-reply strip loads a moment after the messages,
+    // and the keyboard opens, both pushing the newest message out of view when the list kept its top row.
+    LaunchedEffect(listState) {
+        var lastHeight = 0
+        var wasAtEnd = false
+        snapshotFlow { Triple(listState.layoutInfo.viewportSize.height, listState.layoutInfo.totalItemsCount, listState.canScrollForward) }
+            .collect { (height, count, canForward) ->
+                if (height < lastHeight && wasAtEnd) listState.scrollToItem(count - 1) else wasAtEnd = count > 0 && !canForward
+                lastHeight = height
+            }
     }
     LaunchedEffect(highlighted) {
         if (highlighted != null) { delay(HIGHLIGHT_MS); highlighted = null }
@@ -351,4 +370,11 @@ internal fun itemIndexOf(messages: List<MessageUi>, smsId: Long): Int {
         index++
     }
     return -1
+}
+
+/** Position of the bottom spacer, the last row of the list: every message, its day separators, then the scheduled sends. */
+internal fun lastItemIndex(messages: List<MessageUi>, scheduledCount: Int): Int {
+    if (messages.isEmpty()) return scheduledCount
+    val separators = 1 + messages.map { TimeText.dayKey(it.date) }.zipWithNext().count { (a, b) -> a != b }
+    return messages.size + separators + scheduledCount
 }

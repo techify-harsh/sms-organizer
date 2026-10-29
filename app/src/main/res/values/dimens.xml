@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notification layout tokens. Mirrors AppType.otp / AppType.sm / Space in Theme.kt; keep them in step. -->
+<!-- Notification layout tokens. Mirror AppType.sm / Space in Theme.kt; keep them in step. The OTP code is smaller than
+     AppType.otp on purpose: code, sender line and the Copy / Delete buttons share one ~48dp row, as in the original. -->
 <resources>
-    <dimen name="notif_otp_text">28sp</dimen>
-    <dimen name="notif_meta_text">14sp</dimen>
+    <dimen name="notif_otp_text">24sp</dimen>
+    <dimen name="notif_meta_text">13sp</dimen>
     <dimen name="notif_body_text">14sp</dimen>
     <dimen name="notif_pad_v">8dp</dimen>
     <dimen name="notif_gap">4dp</dimen>
+    <dimen name="notif_otp_gap">1dp</dimen>
+    <dimen name="notif_action_icon">20dp</dimen>
+    <dimen name="notif_action_text">12sp</dimen>
+    <dimen name="notif_action_min">48dp</dimen>
+    <dimen name="notif_action_pad_h">6dp</dimen>
 </resources>

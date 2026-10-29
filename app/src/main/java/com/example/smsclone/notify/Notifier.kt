@@ -40,8 +40,9 @@ class Notifier(private val context: Context) {
         if (!canPost()) return null
         val thread = result.thread
         val sms = result.sms
-        val id = idFor(thread.senderFamily)
         val otp = result.message.otpCode
+        // An OTP keeps its own slot, as in the original: the bank's debit SMS that follows seconds later must not replace it.
+        val id = if (otp != null) otpIdFor(thread.senderFamily) else idFor(thread.senderFamily)
         val card = result.reminder?.takeIf { it.status == com.example.smsclone.data.db.ReminderStatus.ACTIVE }
         val bill = card?.takeIf { it.type == ReminderType.BILL }
         val other = card?.takeIf { it.type != ReminderType.BILL }
@@ -53,25 +54,20 @@ class Notifier(private val context: Context) {
 
         when {
             otp != null -> {
-                val spaced = otp.toCharArray().joinToString(" ")
-                val collapsed = RemoteViews(context.packageName, R.layout.notification_otp).apply {
+                // One row like the original: the code, "OTP from JM-HDFCBK-S" (the full sender id) under it, Copy and Delete inside the view.
+                // No expanded form and no system actions, which would only repeat the two buttons.
+                val from = context.getString(R.string.notif_otp_from, sms.address)
+                val row = RemoteViews(context.packageName, R.layout.notification_otp).apply {
                     setTextViewText(R.id.otp_code, otp)
-                    setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, spaced))
-                    setTextViewText(R.id.otp_from, context.getString(R.string.notif_otp_from, thread.displayName))
-                }
-                val expanded = RemoteViews(context.packageName, R.layout.notification_otp_big).apply {
-                    setTextViewText(R.id.otp_code, otp)
-                    setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, spaced))
-                    setTextViewText(R.id.otp_from, context.getString(R.string.notif_otp_from, thread.displayName))
-                    setTextViewText(R.id.otp_body, sms.body)
+                    setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, otp.toCharArray().joinToString(" ")))
+                    setTextViewText(R.id.otp_from, from)
+                    setOnClickPendingIntent(R.id.otp_copy, broadcast(NotificationActionReceiver.ACTION_COPY, thread, id, 1) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
+                    setOnClickPendingIntent(R.id.otp_delete, broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
                 }
                 builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                    .setCustomContentView(collapsed)
-                    .setCustomBigContentView(expanded)
+                    .setCustomContentView(row)
                     .setContentTitle(context.getString(R.string.notif_otp_title, otp))
-                    .setContentText(context.getString(R.string.notif_otp_from, thread.displayName))
-                    .addAction(0, context.getString(R.string.action_copy), broadcast(NotificationActionReceiver.ACTION_COPY, thread, id, 1) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
-                    .addAction(0, context.getString(R.string.action_delete), broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
+                    .setContentText(from)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setChannelId(CHANNEL_TRANSACTIONS)
             }
@@ -230,7 +226,9 @@ class Notifier(private val context: Context) {
     }
 
     fun cancel(family: String) {
-        NotificationManagerCompat.from(context).cancel(idFor(family))
+        val nm = NotificationManagerCompat.from(context)
+        nm.cancel(idFor(family))
+        nm.cancel(otpIdFor(family))
     }
 
     fun cancelReminder(reminderId: Long) {
@@ -301,6 +299,7 @@ class Notifier(private val context: Context) {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun idFor(family: String): Int = family.hashCode() and 0x7fffffff
+    private fun otpIdFor(family: String): Int = "otp:$family".hashCode() and 0x7fffffff
     private fun reminderIdFor(id: Long): Int = (0x40000000 + (id % 0x3fffffff)).toInt()
 
     private fun channelFor(category: String) = when (category) {

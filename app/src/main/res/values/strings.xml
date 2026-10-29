@@ -111,7 +111,7 @@
     <string name="channel_reminders_desc">Bills due and bookings coming up</string>
 
     <string name="notif_otp_title">Code %1$s</string>
-    <string name="notif_otp_from">Code from %1$s</string>
+    <string name="notif_otp_from">OTP from %1$s</string>
     <string name="notif_money_from">From %1$s</string>
     <string name="notif_otp_a11y">One-time code %1$s</string>
 
