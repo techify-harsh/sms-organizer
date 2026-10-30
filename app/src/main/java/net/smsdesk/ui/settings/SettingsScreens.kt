@@ -230,10 +230,13 @@ fun groupModeLabel(v: String): String = stringResource(if (v == GroupMode.CHAT) 
 @Composable
 fun groupModeShort(v: String): String = stringResource(if (v == GroupMode.CHAT) R.string.group_chat_short else R.string.group_bulk_short)
 
-/** S13: version and the privacy promise, in our words. */
+private const val PRIVACY_URL = "https://smsdesk.net/privacy.html"
+
+/** S13: version, the privacy promise in our words, the policy link and what changed. */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val c = AppTheme.colors
+    val context = LocalContext.current
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_about), onBack = onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState()).padding(Size.gutter),
@@ -256,6 +259,16 @@ fun AboutScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.about_privacy), style = AppType.base, color = c.text)
             Spacer(Modifier.height(Space.lg))
             Text(stringResource(R.string.about_sorting), style = AppType.base, color = c.textSecondary)
+            Spacer(Modifier.height(Space.lg))
+            // Play wants the policy reachable inside the app too. The browser fetches it; this app has no internet permission.
+            SettingsRow(stringResource(R.string.about_privacy_policy), stringResource(R.string.about_privacy_policy_sub), chevron = false) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_URL))) }
+            }
+            Spacer(Modifier.height(Space.lg))
+            Text(stringResource(R.string.about_whats_new), style = AppType.base, color = c.text, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth())
+            androidx.compose.ui.res.stringArrayResource(R.array.changelog).forEach {
+                Text(it, style = AppType.sm, color = c.textSecondary, modifier = Modifier.fillMaxWidth().padding(top = Space.sm))
+            }
             Spacer(Modifier.height(Space.lg))
             Text(stringResource(R.string.about_open_source), style = AppType.sm, color = c.textMuted)
             Spacer(Modifier.height(Space.huge))

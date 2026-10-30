@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- An SMS app needs a SIM: Play doesn't offer it to phones, tablets or Chromebooks without one. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="true" />
+
     <!-- Default SMS handler permissions. Granted by the SMS role, declared here so the role is offered. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
@@ -15,9 +18,10 @@
     <!-- S10 Wake the screen: a 5 s screen wake lock when a person or a code arrives (off by default). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Reminder and scheduled-SMS alarms must fire on time, even offline. Inexact fallback when refused. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Reminder and scheduled-SMS alarms must fire on time, even offline. Inexact fallback when refused.
+         Not USE_EXACT_ALARM: Play allows it only for alarm, timer and calendar apps. This one is user-granted
+         ("Alarms & reminders"; off by default on Android 14+), and the Reminders banner asks for it. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".App"

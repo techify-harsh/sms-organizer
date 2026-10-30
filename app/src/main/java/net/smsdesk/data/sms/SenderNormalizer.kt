@@ -47,7 +47,7 @@ object SenderNormalizer {
     private val prefixedShape = Regex("^[A-Za-z]{2}-.+")
     private val phoneChars = Regex("^[+]?[0-9 ()\\-]{5,20}$")
     private val shortDigits = Regex("^[0-9]{3,4}$")
-    private const val BIDI_MARKS = "‎‏‪‫‬‭‮⁦⁧⁨⁩"
+    private const val BIDI_MARKS = "\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
 
     fun normalize(raw: String): Sender {
         val address = raw.trim()

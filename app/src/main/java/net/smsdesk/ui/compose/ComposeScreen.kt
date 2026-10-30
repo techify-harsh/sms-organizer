@@ -53,7 +53,7 @@ fun ComposeScreen(
     var matches by remember { mutableStateOf(emptyList<ContactResolver.Match>()) }
     var triedInvalid by remember { mutableStateOf(false) }
     var body by rememberSaveable { mutableStateOf(initialBody) }
-    val groupMode by Graph.settings.prefs.map { it.groupMode }.collectAsState(initial = GroupMode.BULK)
+    val groupMode by remember { Graph.settings.prefs.map { it.groupMode } }.collectAsState(initial = GroupMode.BULK)
 
     // Debounced contact search; numbers already chosen drop out of the list.
     LaunchedEffect(query, recipients) {

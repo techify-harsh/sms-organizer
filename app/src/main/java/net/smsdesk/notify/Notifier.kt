@@ -129,7 +129,7 @@ class Notifier(private val context: Context) {
                 builder.setPriority(if (thread.category == Category.PROMOTIONS) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             }
         }
-        NotificationManagerCompat.from(context).notify(id, builder.build())
+        post(id, builder.build())
         return id
     }
 
@@ -170,7 +170,7 @@ class Notifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
         val thread = ThreadMeta(0, family ?: "", r.vendor ?: r.title, family ?: "", Category.TRANSACTIONS, "default", lastMessageAt = 0, snippet = "", createdAt = 0, updatedAt = 0)
         if (r.type == ReminderType.BILL) billContent(builder, r, null, sourceBody ?: "", thread, id) else reminderContent(builder, r, sourceBody ?: "", thread, id)
-        NotificationManagerCompat.from(context).notify(id, builder.build())
+        post(id, builder.build())
     }
 
     /** Orders (S30c "Arriving"), appointments, events, travel and custom reminders. */
@@ -306,7 +306,7 @@ class Notifier(private val context: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
-        NotificationManagerCompat.from(context).notify(BACKUP_ID, n)
+        post(BACKUP_ID, n)
     }
 
     fun cancel(family: String) {
@@ -377,6 +377,15 @@ class Notifier(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         }
         return PendingIntent.getBroadcast(context, notificationId * 11 + slot, intent, flags)
+    }
+
+    /** Every post goes through here: notifications can be turned off between [canPost] and the post itself. */
+    private fun post(id: Int, n: android.app.Notification) {
+        try {
+            NotificationManagerCompat.from(context).notify(id, n)
+        } catch (e: SecurityException) {
+            // Nothing to post to; the notification health check (fix #1) tells the user which switch is off.
+        }
     }
 
     private fun canPost(): Boolean =

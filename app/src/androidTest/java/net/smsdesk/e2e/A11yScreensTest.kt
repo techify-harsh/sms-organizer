@@ -30,6 +30,9 @@ class A11yScreensTest {
         h.back(); h.waitForText("About")
         rule.onNodeWithText("About").performScrollTo().performClick()
         h.waitForText("Your messages stay on this phone.", substring = true); h.assertClickablesLabelled("about")
+        // 0.4.3: the policy link Play asks for, and a changelog that starts at the running version.
+        rule.onNodeWithText("Privacy policy").performScrollTo().assertExists()
+        rule.onNodeWithText("${net.smsdesk.BuildConfig.VERSION_NAME} ·", substring = true).performScrollTo().assertExists()
         h.back(); h.back()
 
         h.waitForText("Messages")
