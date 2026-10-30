@@ -265,8 +265,8 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                             MessageBubble(
                                 body = m.body,
                                 stamp = listOfNotNull(
-                                    // Every incoming message carries its full sender ID; a number shows as the chat's number.
-                                    "${TimeText.clock(m.date)}   ${if (m.outgoing) "" else if (ui.isPhone) ui.address else m.address}".trimEnd(),
+                                    // A number shows as the chat's number; a sender ID is left out, since the chat is that one exact ID and its title says so.
+                                    "${TimeText.clock(m.date)}   ${if (m.outgoing || !ui.isPhone) "" else ui.address}".trimEnd(),
                                     Sims.numberFor(sims, m.subId)?.let { stringResource(R.string.sim_label, it) },
                                 ).joinToString(" · "),
                                 outgoing = m.outgoing,

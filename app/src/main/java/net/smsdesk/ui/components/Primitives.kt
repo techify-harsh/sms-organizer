@@ -418,7 +418,8 @@ fun MessageBubble(
             }
         }
         Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // In line with the text inside the bubble, not its edge.
+        Row(Modifier.padding(horizontal = Space.md).testTag("bubble-stamp"), verticalAlignment = Alignment.CenterVertically) {
             if (starred) { StarMark(); Spacer(Modifier.width(Space.xs)) }
             val notDelivered = delivery == DeliveryStatus.FAILED
             Text(

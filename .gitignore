@@ -12,6 +12,8 @@ captures/
 
 # e2e runner output
 e2e/out/
+e2e/out-quick/
+e2e/out-042/
 e2e/out-api*/instrument*.txt
 
 # release signing: keystores and passwords never go in the repo (README, "Release build")

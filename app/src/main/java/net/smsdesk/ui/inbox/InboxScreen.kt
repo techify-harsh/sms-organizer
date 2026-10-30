@@ -5,6 +5,7 @@ import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.blackOutline
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -511,10 +512,15 @@ private fun SwipeRow(leftAction: String, rightAction: String, onAction: (String)
 
 private const val SWIPE_FIRE_FRACTION = 0.4f
 private const val HOLD_TO_SWIPE_MS = 2_000L
+/** How much narrower an armed row gets: about 50dp a side on a phone, room for the action icons. */
+private const val ARMED_SHRINK = 0.24f
+/** After the long-press point a real finger drifts; this many touch slops are allowed before the hold is lost. */
+private const val HOLD_DRIFT_SLOPS = 2f
 
 /**
  * S11 with tab swipe on: a quick sideways drag still changes the tab, so a row only slides after it is held still
- * for [HOLD_TO_SWIPE_MS] (a buzz, and the row tints and lifts). A shorter hold selects, on release, so the hold can go on.
+ * for [HOLD_TO_SWIPE_MS] (a buzz, and the row shrinks into a card with both actions at its sides). A shorter hold
+ * selects, on release, so the hold can go on.
  * [onAction] returns true when the row leaves the list; it then stays slid out instead of springing back.
  */
 @Composable
@@ -535,6 +541,9 @@ private fun HoldSwipeRow(
     val interactions = remember { MutableInteractionSource() }
     var drag by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
+    // Armed and not yet moved: the row shrinks into a card with both actions showing at its sides. The buzz alone is
+    // not enough (Harsh's phone has touch vibration off) and a tint is all but invisible on the dark themes.
+    val lift by animateFloatAsState(if (armed && drag == 0f) 1f else 0f, tween(150), label = "armed")
     Box(
         Modifier
             .fillMaxWidth()
@@ -564,7 +573,8 @@ private fun HoldSwipeRow(
                             // A scroll or a tab swipe took it, or the finger moved before the hold was done.
                             change == null || change.isConsumed -> lost = true
                             change.changedToUp() -> { up = true; change.consume() }
-                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> lost = true
+                            (change.position - down.position).getDistance() >
+                                viewConfiguration.touchSlop * (if (stage == 0) 1f else HOLD_DRIFT_SLOPS) -> lost = true
                         }
                     }
                     if (lost) { interactions.tryEmit(PressInteraction.Cancel(press)); return@awaitEachGesture }
@@ -603,13 +613,16 @@ private fun HoldSwipeRow(
         when {
             drag > 0f -> SwipeBackground(rightAction, toLeft = false, Modifier.matchParentSize())
             drag < 0f -> SwipeBackground(leftAction, toLeft = true, Modifier.matchParentSize())
+            lift > 0f -> ArmedHint(leftAction, rightAction, Modifier.matchParentSize())
         }
         Box(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
                     translationX = drag
-                    if (armed || drag != 0f) { shadowElevation = 6.dp.toPx(); scaleY = 0.97f }
+                    scaleX = 1f - ARMED_SHRINK * lift
+                    scaleY = 1f - 0.06f * lift
+                    if (armed || drag != 0f) shadowElevation = 6.dp.toPx()
                 }
                 // Armed shows as a tinted, lifted row; still opaque, so nothing behind it shows through.
                 .background(if (armed) (if (c.outlined) c.accentSoft else c.surfaceTint) else c.bg),
@@ -629,6 +642,21 @@ private fun SwipeBackground(action: String, toLeft: Boolean, modifier: Modifier)
         Icon(swipeIcon(action), contentDescription = null, tint = c.onAccent)
         Spacer(Modifier.width(8.dp))
         Text(swipeLabel(action), style = AppType.base, color = c.onAccent)
+    }
+}
+
+/** Both directions at once, each on the side the row slides away from: right's action on the left, left's on the right. */
+@Composable
+private fun ArmedHint(leftAction: String, rightAction: String, modifier: Modifier) {
+    val c = AppTheme.colors
+    fun color(a: String) = when (a) { SwipeAction.NONE -> c.surfaceTint; SwipeAction.DELETE -> c.danger; else -> c.accent }
+    Row(modifier.testTag("armed-hint")) {
+        Box(Modifier.weight(1f).fillMaxSize().background(color(rightAction)).padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
+            if (rightAction != SwipeAction.NONE) Icon(swipeIcon(rightAction), contentDescription = null, tint = c.onAccent)
+        }
+        Box(Modifier.weight(1f).fillMaxSize().background(color(leftAction)).padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+            if (leftAction != SwipeAction.NONE) Icon(swipeIcon(leftAction), contentDescription = null, tint = c.onAccent)
+        }
     }
 }
 

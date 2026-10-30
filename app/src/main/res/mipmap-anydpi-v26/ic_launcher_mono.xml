@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The black-and-white logo. Its themed (Android 13+) layer is the same three lines. -->
+<!-- The black-and-white logo. No <monochrome> layer on purpose: with themed icons on (Android 13+, Samsung One UI),
+     the launcher draws that layer instead, and it is the same three lines as the teal logo's, so the two logos looked
+     identical and Settings › Logo seemed to do nothing. Without it the launcher shows this icon as it is. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_mono_background" />
     <foreground android:drawable="@drawable/ic_launcher_mono_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
