@@ -174,13 +174,20 @@ fun CategoryChipRow(items: List<ChipItem>, selected: String, onSelect: (String) 
 
 // ---------- Avatar and badge ----------
 
+/**
+ * A person's circle in a list: a saved contact's photo when they have one (the same photo as the chat header), else
+ * the initial on a colour from the name. [flagged] (a red or amber sender) keeps the initial, never a photo.
+ */
 @Composable
-fun Avatar(name: String, family: String, selected: Boolean = false, size: androidx.compose.ui.unit.Dp = Size.avatar) {
+fun Avatar(name: String, family: String, selected: Boolean = false, size: androidx.compose.ui.unit.Dp = Size.avatar, flagged: Boolean = false) {
     val c = AppTheme.colors
     val bg = if (selected) c.accent else c.avatars[(family.hashCode() and 0x7fffffff) % c.avatars.size]
+    val photo = rememberContactPhoto(family, size, enabled = !selected && !flagged)
     Box(Modifier.size(size).background(bg, CircleShape).outlineIfBlack(CircleShape), contentAlignment = Alignment.Center) {
         if (selected) {
             Icon(Icons.Default.Check, contentDescription = null, tint = c.onAccent)
+        } else if (photo != null) {
+            androidx.compose.foundation.Image(photo, contentDescription = null, modifier = Modifier.size(size).clip(CircleShape).testTag("avatar-photo"))
         } else {
             val first = name.firstOrNull { it.isLetterOrDigit() }
             val letter = if (first == null || first.isDigit()) "#" else first.uppercaseChar().toString()

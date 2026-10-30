@@ -50,6 +50,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -126,7 +127,7 @@ fun SelectableThreadRow(
             Modifier.fillMaxWidth().height(Size.row).padding(horizontal = Size.gutter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(name, family, selected = selected)
+            Avatar(name, family, selected = selected, flagged = trust.level == net.smsdesk.domain.SenderTrust.Level.RED || trust.level == net.smsdesk.domain.SenderTrust.Level.AMBER)
             Spacer(Modifier.width(Space.sm))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,6 +315,8 @@ fun ReminderCard(
     actionLabel: String?,
     type: String = "bill",
     history: Boolean = false,
+    /** A bill or trip the user asked to be reminded of again: when. */
+    againLine: String? = null,
     onAction: () -> Unit,
     onDone: () -> Unit,
     onClick: () -> Unit,
@@ -324,37 +327,49 @@ fun ReminderCard(
         "order" -> Icons.Default.LocalShipping; "appointment" -> Icons.Default.MedicalServices; "event" -> Icons.Default.ConfirmationNumber
         "travel" -> Icons.Default.Flight; "custom" -> Icons.Default.Alarm; else -> Icons.Default.Receipt
     }
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).semantics(mergeDescendants = true) {}) {
-        Row(Modifier.fillMaxWidth().padding(Size.gutter), verticalAlignment = Alignment.Top) {
-            Icon(icon, contentDescription = null, tint = c.iconMuted, modifier = Modifier.size(Size.iconSm).padding(top = 2.dp))
+    // 0.4.4 (Harsh: the cards were huge and a button label wrapped): one line per label, the date and amount on
+    // the right, the buttons in a short row under the text, about half the old height.
+    Column(Modifier.fillMaxWidth().background(c.bg).clickable(onClick = onClick).semantics(mergeDescendants = true) {}.testTag("reminder-card")) {
+        Row(Modifier.fillMaxWidth().padding(start = Size.gutter, end = Size.gutter, top = Space.md, bottom = if (history) Space.md else 0.dp), verticalAlignment = Alignment.Top) {
+            Icon(icon, contentDescription = null, tint = c.iconMuted, modifier = Modifier.padding(top = 2.dp).size(Size.iconSm))
             Spacer(Modifier.width(Space.md))
             Column(Modifier.weight(1f)) {
-                Text(title, style = AppType.md, color = if (history) c.textMuted else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = AppType.base, fontWeight = FontWeight.Medium, color = if (history) c.textMuted else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
                     Text(subtitle, style = AppType.sm, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (amount != null) {
-                    Spacer(Modifier.height(Space.sm))
-                    Text(stringRes(R.string.reminder_amount_label), style = AppType.xs, color = c.textMuted)
-                    Text(amount, style = AppType.lg, color = if (history) c.textMuted else c.text)
+                if (againLine != null) {
+                    Text(againLine, style = AppType.sm, color = c.accentLink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (!history) {
-                    Spacer(Modifier.height(Space.md))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        if (actionLabel != null) {
-                            OutlinedButton(
-                                onClick = onAction, border = BorderStroke(1.dp, c.accent),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent), shape = RoundedCornerShape(50),
-                            ) { Text(actionLabel, style = AppType.base) }
-                        }
-                        TextButton(onClick = onDone) { Text(stringRes(R.string.action_done), style = AppType.base, color = c.accent) }
+            }
+            if (dateLine != null || amount != null) {
+                Spacer(Modifier.width(Space.sm))
+                Column(horizontalAlignment = Alignment.End) {
+                    if (dateLine != null) {
+                        Text(dateLine, style = AppType.sm, color = dateColor, fontWeight = if (dateTone == DateTone.Normal) FontWeight.Normal else FontWeight.Medium, maxLines = 1)
+                    }
+                    if (amount != null) {
+                        Text(amount, style = AppType.base, fontWeight = FontWeight.Medium, color = if (history) c.textMuted else c.text, maxLines = 1)
                     }
                 }
             }
-            if (dateLine != null) {
-                Spacer(Modifier.width(Space.sm))
-                Text(dateLine, style = AppType.sm, color = dateColor, fontWeight = if (dateTone == DateTone.Normal) FontWeight.Normal else FontWeight.Medium)
+        }
+        if (!history) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = Size.gutter + Size.iconSm + Space.md, end = Size.gutter),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val compact = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.md, vertical = 0.dp)
+                if (actionLabel != null) {
+                    OutlinedButton(
+                        onClick = onAction, border = BorderStroke(1.dp, c.accent), contentPadding = compact,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent), shape = RoundedCornerShape(50),
+                        modifier = Modifier.height(32.dp),
+                    ) { Text(actionLabel, style = AppType.sm, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                }
+                TextButton(onClick = onDone, contentPadding = compact, modifier = Modifier.height(32.dp)) {
+                    Text(stringRes(R.string.action_done), style = AppType.sm, fontWeight = FontWeight.Medium, color = c.accent, maxLines = 1, softWrap = false)
+                }
             }
         }
         HorizontalDivider(color = c.border, thickness = 1.dp, modifier = Modifier.padding(horizontal = Size.gutter))

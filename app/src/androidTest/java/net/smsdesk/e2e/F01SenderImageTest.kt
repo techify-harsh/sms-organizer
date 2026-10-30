@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -144,5 +145,40 @@ class F01SenderImageTest {
             h.waitFor(5_000, "initial in the header ($theme)") { rule.onAllNodes(hasTestTag("sender-avatar") and hasContentDescription("Photo of Asha Header")).fetchSemanticsNodes().isNotEmpty() }
             h.back()
         }
+    }
+
+    /**
+     * 0.4.4 (Harsh: the photo showed in the chat, not outside it): the chat list shows a contact's photo too. A contact
+     * without a photo keeps their initial, a stranger keeps theirs; Teal and Black.
+     */
+    @Test
+    fun im_h7_listRowsShowTheContactsPhoto() {
+        val withPhoto = h.number("4111")
+        val photo = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 30, 160)) }
+        val bytes = ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        contacts += TestContacts.add("Meera Listphoto", withPhoto.removePrefix("+91"), bytes)
+        val noPhoto = h.number("4112")
+        contacts += TestContacts.add("Kabir Listinitial", noPhoto.removePrefix("+91"))
+        val stranger = h.number("4113")
+        val strangerName = SenderNormalizer.displayPhone(SenderNormalizer.normalize(stranger).family)
+        h.receive(stranger, "Is this the plumber?")
+        h.receive(noPhoto, "Reached the station")
+        h.receive(withPhoto, "Lunch at one?")
+        fun photoIn(name: String) = rule.onAllNodes(hasTestTag("avatar-photo") and hasAnyAncestor(hasContentDescription("$name,", substring = true)), useUnmergedTree = true)
+        for (theme in listOf(ThemeName.CLASSIC, ThemeName.BLACK)) {
+            runBlocking { Graph.settings.setUseSystemTheme(false); Graph.settings.setTheme(theme) }
+            h.waitForDescription("Meera Listphoto,")
+            h.waitFor(5_000, "photo in the row ($theme)") { photoIn("Meera Listphoto").fetchSemanticsNodes().isNotEmpty() }
+            val img = photoIn("Meera Listphoto")[0].captureToImage().asAndroidBitmap()
+            assertTrue("the photo's colour ($theme)", near(img.getPixel(img.width / 2, img.height / 2), Color.rgb(200, 30, 160)))
+            h.waitForDescription("Kabir Listinitial,")
+            h.waitForDescription("$strangerName,")
+            assertTrue("no photo, the initial stays", photoIn("Kabir Listinitial").fetchSemanticsNodes().isEmpty())
+            assertTrue("a stranger keeps the initial", photoIn(strangerName).fetchSemanticsNodes().isEmpty())
+            h.screenshot("IM7-list-$theme")
+        }
+        // Selecting the row still shows the tick, not the photo.
+        h.longPress(h.row("Meera Listphoto"))
+        h.waitFor(5_000, "selected") { photoIn("Meera Listphoto").fetchSemanticsNodes().isEmpty() }
     }
 }

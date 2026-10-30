@@ -24,12 +24,17 @@ class ReminderScheduler(private val context: Context) {
         val now = System.currentTimeMillis()
         val times = firingTimes(r).filter { it > now }
         cancel(r.id)
-        times.forEachIndexed { slot, at -> set(r.id, slot, at) }
+        times.forEachIndexed { slot, at -> set(pending(r.id, slot), at, "reminder ${r.id} slot $slot") }
+        againAt(r)?.takeIf { it > now }?.let { set(pendingAgain(r.id), it, "reminder ${r.id} again") }
     }
 
     fun cancel(id: Long) {
         for (slot in 0..1) alarms.cancel(pending(id, slot))
+        alarms.cancel(pendingAgain(id))
     }
+
+    /** A card's Remind again time (swipe left, 0.4.4); a typed-in reminder's own time is its [Reminder.scheduledAt]. */
+    fun againAt(r: Reminder): Long? = if (r.type == ReminderType.CUSTOM) null else r.scheduledAt
 
     /** Scheduled SMS share the alarm plumbing; their request codes live in a separate range. */
     fun scheduleSms(id: Long, at: Long) {
@@ -69,9 +74,8 @@ class ReminderScheduler(private val context: Context) {
         set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    private fun set(id: Long, slot: Int, at: Long) {
-        val pi = pending(id, slot)
-        Log.i(TAG, "reminder $id slot $slot at ${java.util.Date(at)} exact=${canScheduleExact()}")
+    private fun set(pi: PendingIntent, at: Long, what: String) {
+        Log.i(TAG, "$what at ${java.util.Date(at)} exact=${canScheduleExact()}")
         try {
             if (canScheduleExact()) {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -89,6 +93,14 @@ class ReminderScheduler(private val context: Context) {
     private fun pending(id: Long, slot: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
         (id * 2 + slot).toInt(),
+        Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_REMINDER).putExtra(AlarmReceiver.EXTRA_REMINDER_ID, id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Its own range of request codes, clear of id * 2 + slot and of the scheduled SMS. */
+    private fun pendingAgain(id: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        (0x20000000L + id % 0x0fffffff).toInt(),
         Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.ACTION_REMINDER).putExtra(AlarmReceiver.EXTRA_REMINDER_ID, id),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

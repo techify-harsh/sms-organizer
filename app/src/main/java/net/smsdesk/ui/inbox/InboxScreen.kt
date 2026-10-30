@@ -233,7 +233,7 @@ fun InboxScreen(
             if (bottomTab == 1) {
                 val rvm: RemindersViewModel = viewModel()
                 if (classic) ClassicHomeHeader(stringResource(R.string.app_name), tabTitles, bottomTab, onSelectTab = { bottomTab = it })
-                RemindersTab(rvm, onOpenThread = onOpenThread, onOpenSettings = onOpenSettings, showHeader = !classic)
+                RemindersTab(rvm, onOpenThread = onOpenThread, onOpenSettings = onOpenSettings, showHeader = !classic, offerUndo = { text, undo -> offerUndo(text, undo) })
                 return@Column
             }
             if (bottomTab == 2) {

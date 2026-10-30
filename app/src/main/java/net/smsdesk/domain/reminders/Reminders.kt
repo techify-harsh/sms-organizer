@@ -31,6 +31,8 @@ class Reminders(
                 status = existing?.status ?: ReminderStatus.ACTIVE,
                 createdAt = existing?.createdAt ?: now,
                 notifiedAt = existing?.notifiedAt,
+                // The parsers never set it: on a card it is the user's Remind again time, kept through a re-read.
+                scheduledAt = existing?.scheduledAt,
             )
         // A delivered order closes its card instead of keeping it on the list.
         val closed = found.type == net.smsdesk.data.db.ReminderType.ORDER && net.smsdesk.domain.parse.OrderParser.isClosed(sms.body)
@@ -65,6 +67,23 @@ class Reminders(
     suspend fun setStatus(id: Long, status: String) {
         db.reminders().setStatus(id, status, System.currentTimeMillis())
         if (status != ReminderStatus.ACTIVE) scheduler.cancel(id) else db.reminders().get(id)?.let { scheduler.schedule(it) }
+    }
+
+    /**
+     * Remind again (0.4.4): the card alerts once more at [at]. A typed-in reminder moves to that time; a bill, order or
+     * trip keeps its own date and gets the extra alert. Returns the card as it was, for Undo ([put]).
+     */
+    suspend fun remindAgain(id: Long, at: Long): Reminder? {
+        val old = db.reminders().get(id) ?: return null
+        val moved = if (old.type == net.smsdesk.data.db.ReminderType.CUSTOM) old.copy(scheduledAt = at, dueAt = at) else old.copy(scheduledAt = at)
+        put(moved.copy(updatedAt = System.currentTimeMillis()))
+        return old
+    }
+
+    /** Saves a card as given and arms its alarms (Undo of a swipe). */
+    suspend fun put(r: Reminder) {
+        db.reminders().upsert(r)
+        if (r.status == ReminderStatus.ACTIVE) scheduler.schedule(r) else scheduler.cancel(r.id)
     }
 
     /** A reminder the user typed in (S18). */

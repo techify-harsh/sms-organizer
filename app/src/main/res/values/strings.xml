@@ -144,9 +144,16 @@
     <string name="reminder_due_on">Due %1$s</string>
     <string name="reminder_due_today">Due today</string>
     <string name="reminder_overdue">Was due %1$s</string>
-    <string name="reminder_amount_label">Amount</string>
     <string name="reminders_refreshed">Checked your messages again. %1$d card(s) updated.</string>
     <string name="reminder_marked_done">Marked as paid</string>
+    <string name="reminder_swiped_done">Marked as done</string>
+    <string name="action_remind_again">Remind again</string>
+    <string name="remind_again_hour">In 1 hour</string>
+    <string name="remind_again_evening">This evening, %1$s</string>
+    <string name="remind_again_tomorrow">Tomorrow morning, %1$s</string>
+    <string name="remind_again_pick">Pick a date and time</string>
+    <string name="remind_again_set">Will remind you again %1$s</string>
+    <string name="remind_again_line">Remind again %1$s</string>
 
     <string name="settings_app_status">SMS app</string>
     <string name="settings_app_status_default">This is your SMS app</string>
@@ -183,6 +190,7 @@
     <string name="about_whats_new">What’s new</string>
     <!-- Newest first: version · date · one line. Add a line with every release. -->
     <string-array name="changelog">
+        <item>0.4.4 · 30 Oct 2026 · Contact photos in the chat list. Smaller reminder cards; swipe one right for Done or left to be reminded again, with Undo.</item>
         <item>0.4.3 · 30 Oct 2026 · Ready for Google Play. On-the-minute reminders now need your OK in Alarms &amp; reminders (the Reminders tab asks). A privacy policy link and this list.</item>
         <item>0.4.2 · 30 Oct 2026 · Holding a chat to swipe now shows it’s ready, and the line under a chat’s name is quieter.</item>
         <item>0.4.1 · 29 Oct 2026 · Restore with a progress bar and no restart, nine themes, a choice of logo, sender pictures in notifications.</item>
