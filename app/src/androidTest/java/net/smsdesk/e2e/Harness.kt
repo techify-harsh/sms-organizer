@@ -31,11 +31,11 @@ import net.smsdesk.data.db.ThreadMeta
 import net.smsdesk.data.sms.ProviderSms
 import net.smsdesk.data.sms.SenderNormalizer
 import net.smsdesk.domain.Ingest
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 
-typealias AppRule = AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>
+typealias AppRule = AndroidComposeTestRule<ActivityScenarioRule<HomeActivity>, HomeActivity>
 
 /**
  * The Android stand-in for the Playwright helpers: seed data through the same pipeline the

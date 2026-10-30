@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
 import net.smsdesk.data.db.ReminderStatus
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 /** F05: a bill SMS becomes a reminder card. */
 @RunWith(AndroidJUnit4::class)
 class F05BillTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private val bill = "Hathway broadband: outstanding bill amount Rs 850 for account 7788990011 payable by 20-12-2026. Pay at hathway.com/pay"
 

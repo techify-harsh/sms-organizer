@@ -1,5 +1,8 @@
 package net.smsdesk.notify
 
+import net.smsdesk.Graph
+import androidx.core.graphics.drawable.IconCompat
+import android.graphics.Bitmap
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -30,7 +33,7 @@ import net.smsdesk.data.db.ThreadMeta
 import net.smsdesk.domain.Ingest
 import net.smsdesk.domain.parse.Extractors
 import net.smsdesk.receivers.NotificationActionReceiver
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import net.smsdesk.ui.TimeText
 import net.smsdesk.ui.components.TrustText
 import net.smsdesk.ui.theme.LightTokens
@@ -51,6 +54,10 @@ class Notifier(private val context: Context) {
         val bill = card?.takeIf { it.type == ReminderType.BILL }
         val other = card?.takeIf { it.type != ReminderType.BILL }
         val warning = TrustText.long(context.resources, trust, sms.address)
+        // Photo or initial for a contact, the logo for an OTP or a stranger, a warning for a flagged sender.
+        val image = SenderImage.choose(thread.senderFamily, thread.displayName, trust.level, otp != null, Graph.contacts)
+        val picture = SenderImage.bitmap(context, image, context.resources.getDimensionPixelSize(R.dimen.notif_avatar) * 2)
+        val pictureLabel = imageLabel(image, thread.displayName)
 
         val builder = base(channelFor(thread.category), openThread(thread.senderFamily, id, sms.id))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -69,6 +76,8 @@ class Notifier(private val context: Context) {
                     setTextViewText(R.id.otp_code, otp)
                     setContentDescription(R.id.otp_code, context.getString(R.string.notif_otp_a11y, otp.toCharArray().joinToString(" ")))
                     setTextViewText(R.id.otp_from, if (tag != null) red("$tag · ").append(from) else from)
+                    setImageViewBitmap(R.id.otp_avatar, picture)
+                    setContentDescription(R.id.otp_avatar, pictureLabel)
                     setOnClickPendingIntent(R.id.otp_copy, broadcast(NotificationActionReceiver.ACTION_COPY, thread, id, 1) { putExtra(NotificationActionReceiver.EXTRA_CODE, otp) })
                     setOnClickPendingIntent(R.id.otp_delete, broadcast(NotificationActionReceiver.ACTION_DELETE, thread, id, 2) { putExtra(NotificationActionReceiver.EXTRA_SMS_ID, sms.id) })
                 }
@@ -84,6 +93,7 @@ class Notifier(private val context: Context) {
                 builder.setStyle(NotificationCompat.BigTextStyle().bigText(red(warning).append("\n").append(sms.body)))
                     .setContentTitle(sms.address.trim())
                     .setContentText(red(warning))
+                    .setLargeIcon(picture)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                 addMessageActions(builder, thread, sms, id)
             }
@@ -94,16 +104,16 @@ class Notifier(private val context: Context) {
                 reminderContent(builder, other, sms.body, thread, id, sms.address)
             }
             else -> {
-                val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).build()
+                val sender = Person.Builder().setName(thread.displayName).setKey(thread.senderFamily).setIcon(IconCompat.createWithBitmap(picture)).build()
                 val me = Person.Builder().setName(context.getString(R.string.me)).setKey("me").build()
                 val money = result.finance?.takeIf { it.kind == FinanceKind.TXN && it.amountPaise != null && it.direction != null }
                 if (money != null) {
                     moneyContent(builder, money, sms.address, result.financeAccount, sms.body)
                 } else if (thread.category == Category.PERSONAL) {
-                    personContent(builder, thread, sms.address, sms.body, id)
+                    personContent(builder, thread, sms.address, sms.body, id, picture, pictureLabel)
                 } else {
                     val style = NotificationCompat.MessagingStyle(me).addMessage(sms.body, sms.date, sender)
-                    builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body)
+                    builder.setStyle(style).setContentTitle(thread.displayName).setContentText(sms.body).setLargeIcon(picture)
                 }
                 if (thread.category == Category.PERSONAL) {
                     val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY)
@@ -198,12 +208,14 @@ class Notifier(private val context: Context) {
      * Samsung shows system actions only once a notification is expanded. The expanded copy has the whole message,
      * with Reply, Delete and Mark read under it. Costs MessagingStyle's avatar and the shade's Conversations section.
      */
-    private fun personContent(builder: NotificationCompat.Builder, thread: ThreadMeta, address: String, body: String, id: Int) {
+    private fun personContent(builder: NotificationCompat.Builder, thread: ThreadMeta, address: String, body: String, id: Int, picture: Bitmap, pictureLabel: String) {
         val number = callNumber(address, body)
         fun row(lines: Int) = RemoteViews(context.packageName, R.layout.notification_sms).apply {
             setTextViewText(R.id.sms_from, thread.displayName)
             setTextViewText(R.id.sms_body, body)
             setInt(R.id.sms_body, "setMaxLines", lines)
+            setImageViewBitmap(R.id.sms_avatar, picture)
+            setContentDescription(R.id.sms_avatar, pictureLabel)
             if (number != null) {
                 setViewVisibility(R.id.sms_call, View.VISIBLE)
                 setContentDescription(R.id.sms_call, context.getString(R.string.action_call_number, number))
@@ -216,6 +228,12 @@ class Notifier(private val context: Context) {
             .setCustomBigContentView(row(12))
             .setContentTitle(thread.displayName)
             .setContentText(body)
+    }
+
+    private fun imageLabel(image: SenderImage.Choice, name: String): String = when (image.kind) {
+        SenderImage.Kind.PHOTO, SenderImage.Kind.INITIAL -> context.getString(R.string.sender_image_photo, name)
+        SenderImage.Kind.LOGO -> context.getString(R.string.sender_image_logo)
+        else -> context.getString(R.string.sender_image_warning)
     }
 
     private fun dial(number: String, id: Int): PendingIntent = PendingIntent.getActivity(
@@ -279,7 +297,7 @@ class Notifier(private val context: Context) {
         if (!canPost()) return
         val open = PendingIntent.getActivity(
             context, BACKUP_ID,
-            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_BACKUP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(context, HomeActivity::class.java).setAction(HomeActivity.ACTION_OPEN_BACKUP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = base(CHANNEL_APP, open)
@@ -312,18 +330,18 @@ class Notifier(private val context: Context) {
     /** Fix #2: carries the message id, so a tap lands on that message rather than wherever the chat was. [typeNow]: the keyboard comes up. */
     private fun openThread(family: String, id: Int, smsId: Long = -1, typeNow: Boolean = false): PendingIntent = PendingIntent.getActivity(
         context, if (typeNow) id * 11 + 9 else id,
-        Intent(context, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_OPEN_THREAD)
-            .putExtra(MainActivity.EXTRA_FAMILY, family)
-            .putExtra(MainActivity.EXTRA_SMS_ID, smsId)
-            .putExtra(MainActivity.EXTRA_TYPE, typeNow)
+        Intent(context, HomeActivity::class.java)
+            .setAction(HomeActivity.ACTION_OPEN_THREAD)
+            .putExtra(HomeActivity.EXTRA_FAMILY, family)
+            .putExtra(HomeActivity.EXTRA_SMS_ID, smsId)
+            .putExtra(HomeActivity.EXTRA_TYPE, typeNow)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     private fun openReminders(id: Int): PendingIntent = PendingIntent.getActivity(
         context, id,
-        Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_REMINDERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        Intent(context, HomeActivity::class.java).setAction(HomeActivity.ACTION_OPEN_REMINDERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -340,8 +358,8 @@ class Notifier(private val context: Context) {
         val intent = if (url != null) {
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         } else {
-            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_THREAD)
-                .putExtra(MainActivity.EXTRA_FAMILY, thread.senderFamily).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            Intent(context, HomeActivity::class.java).setAction(HomeActivity.ACTION_OPEN_THREAD)
+                .putExtra(HomeActivity.EXTRA_FAMILY, thread.senderFamily).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         return PendingIntent.getActivity(context, id * 11 + 6, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }

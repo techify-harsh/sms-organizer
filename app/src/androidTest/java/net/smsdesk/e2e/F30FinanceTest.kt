@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +30,7 @@ import java.util.Locale
  */
 @RunWith(AndroidJUnit4::class)
 class F30FinanceTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private val day = 24 * 60 * 60 * 1000L
 

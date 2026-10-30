@@ -9,6 +9,8 @@
     <dimen name="notif_gap">4dp</dimen>
     <dimen name="notif_otp_gap">1dp</dimen>
     <dimen name="notif_action_icon">20dp</dimen>
+    <!-- The sender picture in the one-row notifications: fits the ~48dp collapsed row. -->
+    <dimen name="notif_avatar">36dp</dimen>
     <dimen name="notif_action_text">12sp</dimen>
     <dimen name="notif_action_min">48dp</dimen>
     <dimen name="notif_action_pad_h">6dp</dimen>

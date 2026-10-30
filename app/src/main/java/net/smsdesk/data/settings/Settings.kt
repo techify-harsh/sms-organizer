@@ -19,8 +19,18 @@ import org.json.JSONObject
 
 private val Context.prefs: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-object ThemeName { const val CLASSIC = "classic"; const val MIDNIGHT = "midnight"; const val PLUM = "plum"; const val ROSE = "rose"; const val APRICOT = "apricot"
-    val ALL = listOf(CLASSIC, MIDNIGHT, PLUM, ROSE, APRICOT) }
+/**
+ * Saved theme names. "classic" is Teal and "midnight" is Dark teal: the names stay so a saved choice (and a backup)
+ * keeps meaning the same thing. 0.3's "teal" and any unknown name read as Teal (`colorsOf`).
+ */
+object ThemeName {
+    const val CLASSIC = "classic"; const val PLUM = "plum"; const val ROSE = "rose"; const val APRICOT = "apricot"
+    const val MIDNIGHT = "midnight"; const val GRAPHITE = "graphite"; const val INDIGO = "indigo"; const val PURPLE = "purple"; const val BLACK = "black"
+    val LIGHT = listOf(CLASSIC, PLUM, ROSE, APRICOT)
+    val DARK = listOf(MIDNIGHT, GRAPHITE, INDIGO, PURPLE, BLACK)
+    val ALL = LIGHT + DARK
+    fun isDark(name: String) = name in DARK
+}
 object FontSize { const val SMALL = "small"; const val NORMAL = "normal"; const val LARGE = "large"; val ALL = listOf(SMALL, NORMAL, LARGE) }
 object SwipeAction { const val NONE = "none"; const val MARK_READ = "mark_read"; const val MARK_UNREAD = "mark_unread"; const val MOVE_TO = "move_to"; const val ARCHIVE = "archive"; const val DELETE = "delete"
     val ALL = listOf(NONE, MARK_READ, MARK_UNREAD, MOVE_TO, ARCHIVE, DELETE) }
@@ -44,6 +54,9 @@ class Settings(private val context: Context) {
     data class Prefs(
         val theme: String = ThemeName.CLASSIC,
         val useSystemTheme: Boolean = true,
+        /** Following the system: the light theme by day and the dark one at night. */
+        val dayTheme: String = ThemeName.CLASSIC,
+        val nightTheme: String = ThemeName.MIDNIGHT,
         val quickRepliesOn: Boolean = true,
         val signature: String = "",
         val defaultFolder: String = DefaultFolder.LAST,
@@ -90,6 +103,9 @@ class Settings(private val context: Context) {
         Prefs(
             theme = p[THEME] ?: ThemeName.CLASSIC,
             useSystemTheme = p[USE_SYSTEM_THEME] ?: true,
+            // Before 0.4.1 there was one pick: it carries over to the half of the day it belongs to.
+            dayTheme = p[THEME_DAY] ?: p[THEME]?.takeIf { it in ThemeName.LIGHT } ?: ThemeName.CLASSIC,
+            nightTheme = p[THEME_NIGHT] ?: p[THEME]?.takeIf { ThemeName.isDark(it) } ?: ThemeName.MIDNIGHT,
             quickRepliesOn = p[QUICK_REPLIES_ON] ?: true,
             signature = p[SIGNATURE] ?: "",
             defaultFolder = p[DEFAULT_FOLDER] ?: DefaultFolder.LAST,
@@ -151,6 +167,8 @@ class Settings(private val context: Context) {
     suspend fun setFinanceShowBalance(on: Boolean) = set(FINANCE_SHOW_BALANCE, on)
 
     suspend fun setTheme(v: String) = set(THEME, v)
+    suspend fun setDayTheme(v: String) = set(THEME_DAY, v)
+    suspend fun setNightTheme(v: String) = set(THEME_NIGHT, v)
     suspend fun setUseSystemTheme(on: Boolean) = set(USE_SYSTEM_THEME, on)
     suspend fun setQuickRepliesOn(on: Boolean) = set(QUICK_REPLIES_ON, on)
     suspend fun setSignature(v: String) = set(SIGNATURE, v)
@@ -211,6 +229,8 @@ class Settings(private val context: Context) {
         val NOTIFY_REMINDERS = booleanPreferencesKey("notify_reminder")
         val UNREAD_ONLY = booleanPreferencesKey("unread_only")
         val THEME = stringPreferencesKey("theme")
+        val THEME_DAY = stringPreferencesKey("theme_day")
+        val THEME_NIGHT = stringPreferencesKey("theme_night")
         val USE_SYSTEM_THEME = booleanPreferencesKey("use_system_theme")
         val QUICK_REPLIES_ON = booleanPreferencesKey("quick_replies_on")
         val SIGNATURE = stringPreferencesKey("signature")
@@ -250,7 +270,7 @@ class Settings(private val context: Context) {
             USE_24H, CHANGE_TABS_ON_SWIPE, CONFIRM_SWIPE_DELETE, CLEAR_OLD_ON, WAKE_SCREEN, CLASSIC_LAYOUT, FINANCE_SHOW_BALANCE,
         )
         val INT_CHOICES = listOf(DELETE_OTP_DAYS, DELETE_PROMO_DAYS, DELETE_BLOCKED_DAYS, CLEAR_OLD_MONTHS)
-        val STRING_CHOICES = listOf(THEME, SIGNATURE, DEFAULT_FOLDER, LAST_FOLDER, FONT_SIZE, SWIPE_LEFT, SWIPE_RIGHT, GROUP_MODE)
+        val STRING_CHOICES = listOf(THEME, THEME_DAY, THEME_NIGHT, SIGNATURE, DEFAULT_FOLDER, LAST_FOLDER, FONT_SIZE, SWIPE_LEFT, SWIPE_RIGHT, GROUP_MODE)
         val SET_CHOICES = listOf(CLEAR_OLD_TABS)
     }
 }

@@ -14,7 +14,7 @@ import net.smsdesk.data.sms.SenderNormalizer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 /** F08: pin, mute, archive, block. */
 @RunWith(AndroidJUnit4::class)
 class F08SenderFlagsTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

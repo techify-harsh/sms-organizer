@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,6 +66,8 @@ class InboxViewModel : ViewModel() {
         .flatMapLatest { cat -> if (cat == TAB_STARRED) kotlinx.coroutines.flow.flowOf(emptyList()) else db.threads().observeByCategory(cat) }
         .combine(simThreads) { threads, ids -> if (ids == null) threads else threads.filter { it.threadId in ids } }
         .map { groupByFamily(it) }
+        // Off the main thread: with thousands of chats, grouping and sorting on every update dropped frames by the second.
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val rows: StateFlow<List<ThreadRowUi>> = combine(allRows, unreadOnly) { rows, unread ->

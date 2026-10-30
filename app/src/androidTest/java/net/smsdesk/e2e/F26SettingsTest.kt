@@ -18,7 +18,13 @@ import net.smsdesk.data.settings.FontSize
 import net.smsdesk.data.settings.GroupMode
 import net.smsdesk.data.settings.ThemeName
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.AppIcon
+import net.smsdesk.ui.HomeActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsSelected
 import net.smsdesk.ui.TimeText
 import net.smsdesk.ui.inbox.InboxViewModel
 import kotlinx.coroutines.runBlocking
@@ -33,7 +39,7 @@ import org.junit.runner.RunWith
 /** S26 General, S12 themes, S02b first run. */
 @RunWith(AndroidJUnit4::class)
 class F26SettingsTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }
@@ -41,8 +47,10 @@ class F26SettingsTest {
         runBlocking {
             Graph.settings.setSignature(""); Graph.settings.setDefaultFolder(DefaultFolder.LAST); Graph.settings.setLastFolder("personal")
             Graph.settings.setFontSize(FontSize.NORMAL); Graph.settings.setGroupMode(GroupMode.BULK); Graph.settings.setUse24h(false); Graph.settings.setUseSystemTheme(true); Graph.settings.setTheme(ThemeName.CLASSIC)
+            Graph.settings.setDayTheme(ThemeName.CLASSIC); Graph.settings.setNightTheme(ThemeName.MIDNIGHT)
             Graph.settings.setFirstRunDone(true)
         }
+        AppIcon.set(rule.activity, AppIcon.TEAL)
         h.cleanup()
     }
 
@@ -115,6 +123,100 @@ class F26SettingsTest {
         h.waitFor(5_000, "system on") { h.prefs().useSystemTheme }
     }
 
+    /** Teal plus three light colours, five dark themes; the old names keep their meaning ("Midnight" is Dark teal). */
+    @Test
+    fun th_h2_pickerListsLightAndDarkThemes() {
+        runBlocking { Graph.settings.setUseSystemTheme(false); Graph.settings.setTheme(ThemeName.MIDNIGHT) }
+        h.openSettings()
+        rule.onNodeWithText("Theme").performScrollTo()
+        h.waitForText("Dark teal")
+        rule.onNodeWithText("Theme").performClick()
+        h.waitForText("Apply")
+        listOf("Light", "Dark").forEach { h.text(it).assertExists() }
+        listOf("Teal", "Plum", "Rose", "Apricot", "Dark teal", "Graphite", "Dark indigo", "Dark purple", "Black").forEach { rule.onNode(hasText(it) and h.role(Role.RadioButton)).performScrollTo().assertExists() }
+        rule.onNode(hasText("Dark teal") and h.role(Role.RadioButton)).assertIsSelected()
+        h.assertClickablesLabelled("theme sheet, two lists")
+    }
+
+    /**
+     * Complete black: black everywhere with white outlines, and the chosen tab and bottom section shown by a white
+     * fill (not a hairline): the chosen one's pixels are mostly white, the others' mostly black.
+     */
+    @Test
+    fun th_h3_blackShowsTheChosenTabAndSectionFilledWhite() {
+        h.openSettings()
+        rule.onNodeWithText("Follow the system light or dark mode").performScrollTo().performClick()
+        h.waitFor(5_000, "system off") { !h.prefs().useSystemTheme }
+        rule.onNodeWithText("Theme").performScrollTo().performClick()
+        h.waitForText("Apply")
+        rule.onNode(hasText("Black") and h.role(Role.RadioButton)).performScrollTo().performClick()
+        rule.onNodeWithText("Apply").performClick()
+        h.waitFor(5_000, "black") { h.prefs().theme == ThemeName.BLACK }
+        h.back()
+        h.waitFor(10_000, "inbox") { rule.onAllNodes(hasText("People") and h.role(Role.Tab)).fetchSemanticsNodes().isNotEmpty() }
+        h.tab("People").performClick()
+        rule.waitForIdle()
+        h.screenshot("TH3-black-inbox")
+        fun whiteShare(node: androidx.compose.ui.test.SemanticsNodeInteraction): Float {
+            val img = node.captureToImage().asAndroidBitmap()
+            var white = 0
+            for (x in 0 until img.width) for (y in 0 until img.height) { val p = img.getPixel(x, y); if (android.graphics.Color.red(p) > 200 && android.graphics.Color.green(p) > 200 && android.graphics.Color.blue(p) > 200) white++ }
+            return white.toFloat() / (img.width * img.height)
+        }
+        assertTrue("chosen tab filled white", whiteShare(h.tab("People")) > 0.5f)
+        assertTrue("other tab black with an outline", whiteShare(h.tab("Updates")) < 0.35f)
+        val messages = rule.onNode(hasText("Messages") and androidx.compose.ui.test.isSelectable(), useUnmergedTree = false)
+        val reminders = rule.onNode(hasText("Reminders") and androidx.compose.ui.test.isSelectable(), useUnmergedTree = false)
+        messages.assertIsSelected()
+        assertTrue("chosen section has a white pill: ${whiteShare(messages)} vs ${whiteShare(reminders)}", whiteShare(messages) > whiteShare(reminders) + 0.1f)
+        h.assertClickablesLabelled("black inbox")
+    }
+
+    /** Following the system: one light theme for the day and one dark theme for the night. */
+    @Test
+    fun th_h4_followingTheSystemPicksDayAndNight() {
+        h.openSettings()
+        rule.onNodeWithText("Theme").performScrollTo()
+        h.waitForText("Teal · Dark teal")
+        rule.onNodeWithText("Theme").performClick()
+        h.waitForText("Light, by day")
+        h.text("Dark, at night").assertExists()
+        rule.onNode(hasText("Rose") and h.role(Role.RadioButton)).performScrollTo().performClick()
+        rule.onNode(hasText("Dark purple") and h.role(Role.RadioButton)).performScrollTo().performClick()
+        // One of each: picking a dark theme leaves the light pick alone.
+        rule.onNode(hasText("Rose") and h.role(Role.RadioButton)).performScrollTo().assertIsSelected()
+        rule.onNodeWithText("Apply").performScrollTo().performClick()
+        h.waitFor(5_000, "saved") { h.prefs().dayTheme == ThemeName.ROSE && h.prefs().nightTheme == ThemeName.PURPLE }
+        h.waitForText("Rose · Dark purple")
+        assertTrue("the fixed theme is untouched", h.prefs().theme == ThemeName.CLASSIC)
+    }
+
+    /** Settings › Logo: the warning is shown before the switch; the chosen launcher entry is on and the other off. */
+    @Test
+    fun lg_h1_logoSwitchesTheLauncherEntry() {
+        val pm = rule.activity.packageManager
+        fun state(cls: String) = pm.getComponentEnabledSetting(android.content.ComponentName(rule.activity.packageName, cls))
+        h.openSettings()
+        rule.onNodeWithText("Logo").performScrollTo()
+        h.waitForText("Teal")
+        rule.onNodeWithText("Logo").performClick()
+        h.waitForText("may be removed", substring = true)
+        h.assertClickablesLabelled("logo dialog")
+        h.radio("Black and white").performClick()
+        rule.onNodeWithText("Apply").performClick()
+        h.waitFor(5_000, "mono") { AppIcon.current(rule.activity) == AppIcon.MONO }
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("net.smsdesk.ui.LauncherMono"))
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("net.smsdesk.ui.MainActivity"))
+        h.waitForText("Black and white")
+        // The app kept running through the switch.
+        rule.onNodeWithText("Logo").performClick()
+        h.waitForText("may be removed", substring = true)
+        h.radio("Teal").performClick()
+        rule.onNodeWithText("Apply").performClick()
+        h.waitFor(5_000, "teal") { AppIcon.current(rule.activity) == AppIcon.TEAL }
+        assertTrue(state("net.smsdesk.ui.MainActivity") != android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+    }
+
     @Test
     fun fr_h1_firstRunPageShowsOnceAndSkips() {
         runBlocking { Graph.settings.setFirstRunDone(false) }
@@ -173,14 +275,16 @@ class F26SettingsTest {
     /** S07: at Large text a row's value stays short and capped, so the title keeps one line (was a word per line). */
     @Test
     fun s07_settingsValuesNeverSqueezeTheTitle() {
-        runBlocking { Graph.settings.setFontSize(FontSize.LARGE); Graph.settings.setGroupMode(GroupMode.CHAT); Graph.settings.setUseSystemTheme(false) }
+        runBlocking { Graph.settings.setFontSize(FontSize.LARGE); Graph.settings.setGroupMode(GroupMode.CHAT); Graph.settings.setUseSystemTheme(false); Graph.settings.setTheme(ThemeName.GRAPHITE) }
         h.openSettings()
         rule.onNodeWithText("Group messaging").performScrollTo()
         h.waitForText("Chat")
         assertValueFits("Group messaging", "Chat")
         assertTrue("value narrower than title", width("Chat") < width("Group messaging"))
         rule.onNodeWithText("Theme").performScrollTo()
-        assertValueFits("Theme", "Classic")
+        assertValueFits("Theme", "Graphite")
+        rule.onNodeWithText("Logo").performScrollTo()
+        assertValueFits("Logo", "Teal")
         h.screenshot("S07-settings-large")
         rule.onNodeWithText("Backup & restore").performScrollTo().performClick()
         h.waitForText("Auto backup")

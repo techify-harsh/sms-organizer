@@ -8,7 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 /** F10: compose and send. */
 @RunWith(AndroidJUnit4::class)
 class F10ComposeTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

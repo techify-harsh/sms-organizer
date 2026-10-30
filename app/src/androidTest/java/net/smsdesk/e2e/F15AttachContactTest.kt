@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 /** S15 attach contact: search, pick, the vCard text lands in the composer, and goes out as an ordinary SMS. */
 @RunWith(AndroidJUnit4::class)
 class F15AttachContactTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private val contacts = ArrayList<Long>()
 

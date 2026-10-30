@@ -40,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import net.smsdesk.R
 import net.smsdesk.data.db.DeliveryStatus
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.bottomLineIfBlack
+import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -91,6 +95,7 @@ fun SubHeader(title: String, onBack: () -> Unit, leading: (@Composable () -> Uni
         Modifier
             .fillMaxWidth()
             .background(c.surfaceTint)
+            .bottomLineIfBlack()
             .statusBarsPadding()
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -148,7 +153,7 @@ fun CategoryChipRow(items: List<ChipItem>, selected: String, onSelect: (String) 
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = Space.lg)) {
                     Text(
                         item.label, style = AppType.base,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (isSelected) (if (c.outlined) FontWeight.Bold else FontWeight.Medium) else FontWeight.Normal,
                         color = if (isSelected) c.onAccent else c.textSecondary,
                     )
                     if (item.unread) {
@@ -173,7 +178,7 @@ fun CategoryChipRow(items: List<ChipItem>, selected: String, onSelect: (String) 
 fun Avatar(name: String, family: String, selected: Boolean = false, size: androidx.compose.ui.unit.Dp = Size.avatar) {
     val c = AppTheme.colors
     val bg = if (selected) c.accent else c.avatars[(family.hashCode() and 0x7fffffff) % c.avatars.size]
-    Box(Modifier.size(size).background(bg, CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).background(bg, CircleShape).outlineIfBlack(CircleShape), contentAlignment = Alignment.Center) {
         if (selected) {
             Icon(Icons.Default.Check, contentDescription = null, tint = c.onAccent)
         } else {
@@ -181,6 +186,37 @@ fun Avatar(name: String, family: String, selected: Boolean = false, size: androi
             val letter = if (first == null || first.isDigit()) "#" else first.uppercaseChar().toString()
             Text(letter, style = AppType.md, color = c.avatarText)
         }
+    }
+}
+
+/**
+ * The picture at the top of a chat, the same one its notifications carry ([net.smsdesk.notify.SenderImage]): a
+ * contact's photo or initial, the SMS Desk logo for anyone else, a warning for a flagged sender. Drawn by the app,
+ * not by the system, in every theme; Black adds its white outline.
+ */
+@Composable
+fun SenderAvatar(family: String, name: String, trust: net.smsdesk.domain.SenderTrust.Level, loaded: Boolean, size: androidx.compose.ui.unit.Dp = Size.avatar) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
+    val image by androidx.compose.runtime.produceState<Pair<androidx.compose.ui.graphics.ImageBitmap, net.smsdesk.notify.SenderImage.Kind>?>(null, family, name, trust, loaded) {
+        if (!loaded) return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val choice = net.smsdesk.notify.SenderImage.choose(family, name, trust, otp = false, contacts = net.smsdesk.Graph.contacts)
+            net.smsdesk.notify.SenderImage.bitmap(context, choice, px).asImageBitmap() to choice.kind
+        }
+    }
+    val label = when (image?.second) {
+        null -> null
+        net.smsdesk.notify.SenderImage.Kind.PHOTO, net.smsdesk.notify.SenderImage.Kind.INITIAL -> stringRes(R.string.sender_image_photo).format(name)
+        net.smsdesk.notify.SenderImage.Kind.LOGO -> stringRes(R.string.sender_image_logo)
+        else -> stringRes(R.string.sender_image_warning)
+    }
+    Box(
+        Modifier.size(size).clip(CircleShape).outlineIfBlack(CircleShape)
+            .semantics { if (label != null) contentDescription = label }
+            .testTag("sender-avatar"),
+    ) {
+        image?.let { androidx.compose.foundation.Image(it.first, contentDescription = null, modifier = Modifier.size(size)) }
     }
 }
 
@@ -295,6 +331,7 @@ fun Banner(
         Modifier
             .fillMaxWidth()
             .background(if (danger) c.danger.copy(alpha = 0.12f) else c.surfaceTint)
+            .outlineIfBlack(androidx.compose.ui.graphics.RectangleShape)
             .padding(start = Size.gutter, end = Space.xs, top = Space.xs, bottom = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -333,7 +370,7 @@ fun MessageBubble(
     )
     val rowTint by androidx.compose.animation.animateColorAsState(
         when {
-            selected -> c.surfaceTint
+            selected -> if (c.outlined) c.accentSoft else c.surfaceTint
             highlighted -> c.accent.copy(alpha = 0.16f)
             else -> Color.Transparent
         },
@@ -349,7 +386,7 @@ fun MessageBubble(
         Column(
             Modifier
                 .fillMaxWidth(Size.bubbleMaxWidthFraction)
-                .let { if (failed) it.border(1.dp, c.danger, shape) else if (selected) it.border(2.dp, c.accent, shape) else it }
+                .let { if (failed) it.border(1.dp, c.danger, shape) else if (selected) it.border(2.dp, c.accent, shape) else it.outlineIfBlack(shape) }
                 .clip(shape)
                 .background(if (outgoing) c.accentSoft else c.surface)
                 .let {

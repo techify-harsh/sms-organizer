@@ -5,7 +5,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
 import net.smsdesk.domain.RecycleBin
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import net.smsdesk.work.Retention
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 /** Fix #5: deleted messages wait 30 days in the Recycle bin and come back on Restore; rule cleanups skip the bin. */
 @RunWith(AndroidJUnit4::class)
 class F09BinTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule); runBlocking { Graph.recycleBin.empty() } }

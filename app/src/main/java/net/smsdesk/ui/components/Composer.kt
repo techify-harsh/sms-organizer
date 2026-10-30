@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import net.smsdesk.R
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -117,11 +118,13 @@ fun Composer(
             Modifier
                 .size(Size.touch)
                 .padding(4.dp)
-                .background(if (canSend) c.accent else c.border, CircleShape),
+                // Complete black: an empty field's send button is an outline, so a filled white one always means "ready".
+                .background(if (canSend) c.accent else if (c.outlined) c.bg else c.border, CircleShape)
+                .let { if (!canSend) it.outlineIfBlack(CircleShape) else it },
             contentAlignment = Alignment.Center,
         ) {
             IconButton(onClick = onSend, enabled = canSend, modifier = Modifier.size(Size.button)) {
-                Icon(if (scheduledAt != null) Icons.Default.Schedule else Icons.AutoMirrored.Filled.Send, contentDescription = sendDescription, tint = c.onAccent)
+                Icon(if (scheduledAt != null) Icons.Default.Schedule else Icons.AutoMirrored.Filled.Send, contentDescription = sendDescription, tint = if (!canSend && c.outlined) c.iconMuted else c.onAccent)
             }
         }
     }

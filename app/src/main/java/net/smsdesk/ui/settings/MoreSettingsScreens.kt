@@ -1,5 +1,7 @@
 package net.smsdesk.ui.settings
 
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BottomSheetDefaults
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -17,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -30,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +43,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,10 +81,12 @@ import net.smsdesk.ui.components.SettingsToggleRow
 import net.smsdesk.ui.components.SubHeader
 import net.smsdesk.ui.components.categoryLabel
 import net.smsdesk.domain.OldSmsRule
+import net.smsdesk.domain.backup.Backup
 import net.smsdesk.ui.theme.AppTheme
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.LightColors
-import net.smsdesk.ui.theme.DarkColors
+import net.smsdesk.ui.theme.colorsOf
+import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.AccentTokens
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -102,7 +111,7 @@ class PrefsViewModel : ViewModel() {
 fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String, note: String? = null, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.bg,
+        onDismissRequest = onDismiss, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
         title = { Text(title, style = AppType.lg, color = c.text) },
         text = {
             Column {
@@ -119,7 +128,7 @@ fun TextDialog(title: String, initial: String, hint: String, onSave: (String) ->
     val c = AppTheme.colors
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.bg,
+        onDismissRequest = onDismiss, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
         title = { Text(title, style = AppType.lg, color = c.text) },
         text = {
             OutlinedTextField(
@@ -150,8 +159,10 @@ fun swipeLabel(v: String): String = when (v) {
 
 @Composable
 fun themeLabel(v: String): String = when (v) {
-    ThemeName.MIDNIGHT -> stringResource(R.string.theme_midnight); ThemeName.PLUM -> stringResource(R.string.theme_plum)
-    ThemeName.ROSE -> stringResource(R.string.theme_rose); ThemeName.APRICOT -> stringResource(R.string.theme_apricot); else -> stringResource(R.string.theme_classic)
+    ThemeName.PLUM -> stringResource(R.string.theme_plum); ThemeName.ROSE -> stringResource(R.string.theme_rose); ThemeName.APRICOT -> stringResource(R.string.theme_apricot)
+    ThemeName.MIDNIGHT -> stringResource(R.string.theme_midnight); ThemeName.GRAPHITE -> stringResource(R.string.theme_graphite)
+    ThemeName.INDIGO -> stringResource(R.string.theme_indigo); ThemeName.PURPLE -> stringResource(R.string.theme_purple); ThemeName.BLACK -> stringResource(R.string.theme_black)
+    else -> stringResource(R.string.theme_classic)
 }
 
 @Composable
@@ -228,7 +239,7 @@ fun MessageRulesScreen(vm: PrefsViewModel, onBack: () -> Unit) {
     clearOldAsk?.let { (tabs, months) ->
         val tabNames = OldSmsRule.TABS.filter { it in tabs }.map { categoryLabel(it) }.joinToString(", ")
         AlertDialog(
-            onDismissRequest = { clearOldAsk = null }, containerColor = c.bg,
+            onDismissRequest = { clearOldAsk = null }, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             title = { Text(stringResource(R.string.clear_old_confirm_title), style = AppType.lg, color = c.text) },
             text = { Text(stringResource(R.string.clear_old_confirm, clearOldAgeLabel(months), tabNames), style = AppType.base, color = c.text) },
             confirmButton = {
@@ -312,39 +323,106 @@ fun SwipeSettingsScreen(vm: PrefsViewModel, onBack: () -> Unit) {
 
 // ---------- S12 Theme sheet ----------
 
+/**
+ * Light themes, then dark ones. Following the system, one of each is picked (by day, at night); otherwise one theme
+ * across both lists. Each row shows the theme's ground with its accent on it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThemeSheet(current: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
+fun ThemeSheet(p: Settings.Prefs, onApply: (theme: String, day: String, night: String) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
-    var chosen by remember { mutableStateOf(current) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bg) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg).navigationBarsPadding()) {
-            Text(stringResource(R.string.theme_title), style = AppType.lg, color = c.text, modifier = Modifier.padding(bottom = Space.sm).semantics { heading() })
-            Column(Modifier.selectableGroup()) {
-                ThemeName.ALL.forEach { name ->
-                    val swatch = when (name) {
-                        ThemeName.MIDNIGHT -> DarkColors.bg; ThemeName.PLUM -> AccentTokens.plum.accent
-                        ThemeName.ROSE -> AccentTokens.rose.accent; ThemeName.APRICOT -> AccentTokens.apricot.accent; else -> LightColors.accent
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.padding(start = Space.lg).size(Size.icon).background(swatch, CircleShape).border(1.dp, c.border, CircleShape))
-                        RadioRow(label = themeLabel(name), selected = chosen == name, onSelect = { chosen = name })
+    val follow = p.useSystemTheme
+    var chosen by remember { mutableStateOf(p.theme.takeIf { it in ThemeName.ALL } ?: ThemeName.CLASSIC) }
+    var day by remember { mutableStateOf(p.dayTheme.takeIf { it in ThemeName.LIGHT } ?: ThemeName.CLASSIC) }
+    var night by remember { mutableStateOf(p.nightTheme.takeIf { it in ThemeName.DARK } ?: ThemeName.MIDNIGHT) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bg, modifier = Modifier.outlineIfBlack(BottomSheetDefaults.ExpandedShape)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg).navigationBarsPadding().verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.theme_title), style = AppType.lg, color = c.text, modifier = Modifier.padding(bottom = Space.xs).semantics { heading() })
+            if (follow) Text(stringResource(R.string.theme_follow_note), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(bottom = Space.sm))
+            listOf(ThemeName.LIGHT to (if (follow) R.string.theme_light_day else R.string.theme_light), ThemeName.DARK to (if (follow) R.string.theme_dark_night else R.string.theme_dark)).forEach { (names, title) ->
+                Text(stringResource(title), style = AppType.sm, color = c.accentLink, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = Space.md, bottom = Space.xs).semantics { heading() })
+                Column(Modifier.selectableGroup()) {
+                    names.forEach { name ->
+                        val selected = if (!follow) chosen == name else if (ThemeName.isDark(name)) night == name else day == name
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ThemeSwatch(name, Modifier.padding(start = Space.lg))
+                            RadioRow(label = themeLabel(name), selected = selected, onSelect = { if (!follow) chosen = name else if (ThemeName.isDark(name)) night = name else day = name })
+                        }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = Space.lg), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), style = AppType.base, color = c.accent) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), style = AppType.base, color = c.accentLink) }
                 Spacer(Modifier.width(Space.sm))
-                Button(onClick = { onApply(chosen) }, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_apply), style = AppType.base) }
+                Button(onClick = { onApply(chosen, day, night) }, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_apply), style = AppType.base) }
             }
         }
+    }
+}
+
+// ---------- Logo ----------
+
+@Composable
+fun logoLabel(v: String): String = if (v == net.smsdesk.ui.AppIcon.MONO) stringResource(R.string.logo_mono) else stringResource(R.string.logo_teal)
+
+/** Settings › Logo: the two launcher icons side by side, and what a switch can do to the home screen, before it happens. */
+@Composable
+fun LogoDialog(current: String, onApply: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = AppTheme.colors
+    var chosen by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
+        title = { Text(stringResource(R.string.settings_logo), style = AppType.lg, color = c.text) },
+        text = {
+            Column {
+                Column(Modifier.selectableGroup()) {
+                    net.smsdesk.ui.AppIcon.ALL.forEach { key ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LogoPreview(key, Modifier.padding(start = Space.sm))
+                            RadioRow(logoLabel(key), chosen == key) { chosen = key }
+                        }
+                    }
+                }
+                Text(stringResource(R.string.logo_warning), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(top = Space.md))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (chosen == current) onDismiss() else onApply(chosen) }) { Text(stringResource(R.string.action_apply), color = c.accent, fontWeight = FontWeight.Medium) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = c.accent) } },
+    )
+}
+
+/** The launcher icon drawn from its own layers: the ground, then the lines (adaptive icons cannot be painted directly). */
+@Composable
+private fun LogoPreview(key: String, modifier: Modifier = Modifier) {
+    val mono = key == net.smsdesk.ui.AppIcon.MONO
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Box(
+        modifier.size(Size.touch).clip(shape).background(if (mono) androidx.compose.ui.graphics.Color.Black else LightColors.accent).outlineIfBlack(shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The 108dp layer's lines sit in its middle 66dp; drawn at 72dp they fill the 48dp tile as on a launcher.
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(if (mono) R.drawable.ic_launcher_mono_foreground else R.drawable.ic_launcher_foreground),
+            contentDescription = null, modifier = Modifier.requiredSize(72.dp),
+        )
+    }
+}
+
+/** The theme's ground with its accent as a dot; Black shows its white outline. */
+@Composable
+private fun ThemeSwatch(name: String, modifier: Modifier = Modifier) {
+    val t = colorsOf(name)
+    Box(modifier.size(Size.icon).background(t.bg, CircleShape).border(1.dp, if (t.outlined) t.border else AppTheme.colors.border, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(10.dp).background(t.accent, CircleShape))
     }
 }
 
 // ---------- S08 Backup & restore ----------
 
 @Composable
-fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
+fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit, onRestored: () -> Unit = onBack) {
     val c = AppTheme.colors
     val context = LocalContext.current
     val p by vm.prefs.collectAsStateWithLifecycle()
@@ -363,17 +441,17 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
             }
         }
     }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            busy = true
-            val r = withContext(Dispatchers.IO) { runCatching { Graph.backup.restoreFrom(uri) } }
-            busy = false
-            withContext(Dispatchers.Main) {
-                r.onSuccess { Toast.makeText(context, context.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show() }
-                    .onFailure { Toast.makeText(context, context.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
-            }
-        }
+    // The restore runs in the app's scope (leaving this screen used to cancel it halfway); HomeActivity says when it is done.
+    val progress by Graph.backup.progress.collectAsStateWithLifecycle()
+    val restoring = progress?.takeIf { it.running }
+    // A restore this screen watched run: when it is done, close and land on the restored inbox (the toast says how many).
+    var watched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(progress?.phase) {
+        if (progress?.running == true) watched = true
+        else if (watched && progress?.phase == Backup.RestoreProgress.Phase.DONE) { watched = false; onRestored() }
+        else if (progress?.phase == Backup.RestoreProgress.Phase.FAILED) watched = false
     }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) Graph.backup.startRestore(uri) }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -399,9 +477,10 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(Space.lg))
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Button(onClick = { create.launch("inbox-backup-${TimeText.fileStamp()}.json") }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_backup_file), style = AppType.base) }
-                    OutlinedButton(onClick = { dialog = "restore" }, enabled = !busy, border = androidx.compose.foundation.BorderStroke(1.dp, c.accent), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) { Text(stringResource(R.string.action_restore_file), style = AppType.base) }
+                    OutlinedButton(onClick = { dialog = "restore" }, enabled = !busy && restoring == null, border = androidx.compose.foundation.BorderStroke(1.dp, c.accent), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent)) { Text(stringResource(R.string.action_restore_file), style = AppType.base) }
                 }
                 if (busy) Text(stringResource(R.string.backup_working), style = AppType.sm, color = c.textMuted, modifier = Modifier.padding(top = Space.sm))
+                restoring?.let { RestoreProgressView(it, Modifier.padding(top = Space.md)) }
             }
             SettingsRow(stringResource(R.string.backup_folder), p.backupFolderUri.ifBlank { null }?.let { Uri.parse(it).lastPathSegment } ?: stringResource(R.string.backup_folder_none), chevron = true) { tree.launch(null) }
             SettingsRow(stringResource(R.string.backup_auto), null, value = autoBackupLabel(p.autoBackup), enabled = p.backupFolderUri.isNotBlank(), chevron = false) { dialog = "auto" }
@@ -420,7 +499,7 @@ fun BackupScreen(vm: PrefsViewModel, onBack: () -> Unit) {
     when (dialog) {
         "auto" -> ChoiceDialog(stringResource(R.string.backup_auto), AutoBackup.ALL.map { it to autoBackupLabel(it) }, p.autoBackup, onPick = { vm.io { Graph.settings.setAutoBackup(it) }; dialog = null }, onDismiss = { dialog = null })
         "restore" -> AlertDialog(
-            onDismissRequest = { dialog = null }, containerColor = c.bg,
+            onDismissRequest = { dialog = null }, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             text = { Text(restoreConfirm, color = c.text, style = AppType.base) },
             confirmButton = { TextButton(onClick = { dialog = null; open.launch(arrayOf("application/json", "*/*")) }) { Text(stringResource(R.string.action_restore_file), color = c.accent) } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.action_cancel), color = c.accent) } },
@@ -449,25 +528,23 @@ fun sizeLabel(bytes: Long): String = when {
 @Composable
 fun FirstRunRestoreScreen(onDone: () -> Unit) {
     val c = AppTheme.colors
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    val finish: () -> Unit = { scope.launch(Dispatchers.IO) { Graph.settings.setFirstRunDone(true) }; onDone() }
+    // The app's scope: this screen leaves composition at once, which would cancel a write launched from its own scope.
+    val finish: () -> Unit = { Graph.scope.launch { Graph.settings.setFirstRunDone(true) }; onDone() }
     // Fix #3: the restore runs in the app scope, so Skip stays live and leaving this screen never cancels it.
-    val app = context.applicationContext
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            busy = true
-            Graph.scope.launch {
-                val r = runCatching { Graph.backup.restoreFrom(uri) }
-                withContext(Dispatchers.Main) {
-                    busy = false
-                    r.onSuccess { Toast.makeText(app, app.getString(R.string.restore_done, it.added, it.skipped), Toast.LENGTH_LONG).show(); finish() }
-                        .onFailure { Toast.makeText(app, app.getString(R.string.restore_failed, it.message), Toast.LENGTH_LONG).show() }
-                }
-            }
+    val progress by Graph.backup.progress.collectAsStateWithLifecycle()
+    var started by rememberSaveable { mutableStateOf(false) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null && Graph.backup.startRestore(uri)) started = true }
+    // Only this screen, while it is showing, moves on when the restore ends. After Skip it is gone, so a late finish
+    // can no longer pop the inbox off the back stack (0.4.0: a blank screen until the app was closed).
+    LaunchedEffect(started, progress?.phase) {
+        if (!started) return@LaunchedEffect
+        when (progress?.phase) {
+            Backup.RestoreProgress.Phase.DONE -> finish()
+            Backup.RestoreProgress.Phase.FAILED -> started = false
+            else -> Unit
         }
     }
+    val running = progress?.takeIf { it.running }
     Scaffold(containerColor = c.bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).padding(Space.xxl), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(Size.fab + Space.xxl).background(c.surfaceTint, CircleShape))
@@ -476,9 +553,33 @@ fun FirstRunRestoreScreen(onDone: () -> Unit) {
             Spacer(Modifier.height(Space.md))
             Text(stringResource(R.string.firstrun_body), style = AppType.base, color = c.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(Space.xxxl))
-            Button(onClick = { open.launch(arrayOf("application/json", "*/*")) }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_restore_file), style = AppType.base) }
-            if (busy) Text(stringResource(R.string.restore_in_background), style = AppType.sm, color = c.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Button(onClick = { open.launch(arrayOf("application/json", "*/*")) }, enabled = running == null, colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)) { Text(stringResource(R.string.action_restore_file), style = AppType.base) }
+            if (running != null) {
+                RestoreProgressView(running, Modifier.padding(top = Space.md))
+                Text(stringResource(R.string.restore_in_background), style = AppType.sm, color = c.textMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = Space.sm))
+            }
             TextButton(onClick = finish) { Text(stringResource(R.string.action_skip), style = AppType.base, color = c.accent, fontWeight = FontWeight.Medium) }
+        }
+    }
+}
+
+/** What a running restore is doing, with a bar: filling while messages are added, moving while the file is read or finished. */
+@Composable
+fun RestoreProgressView(p: Backup.RestoreProgress, modifier: Modifier = Modifier) {
+    val c = AppTheme.colors
+    val label = when (p.phase) {
+        Backup.RestoreProgress.Phase.ADDING -> stringResource(R.string.restore_adding, "%,d".format(p.done), "%,d".format(p.total))
+        Backup.RestoreProgress.Phase.SORTING -> stringResource(R.string.restore_sorting)
+        Backup.RestoreProgress.Phase.FINISHING -> stringResource(R.string.restore_finishing)
+        else -> stringResource(R.string.restore_reading)
+    }
+    Column(modifier.fillMaxWidth().testTag("restore-progress").semantics(mergeDescendants = true) {}) {
+        Text(label, style = AppType.sm, color = c.text)
+        Spacer(Modifier.height(Space.xs))
+        if (p.phase == Backup.RestoreProgress.Phase.ADDING && p.total > 0) {
+            LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth(), color = c.accent, trackColor = c.accentSoft)
+        } else {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.accentSoft)
         }
     }
 }

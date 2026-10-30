@@ -10,7 +10,7 @@ import androidx.work.WorkManager
 import net.smsdesk.Graph
 import net.smsdesk.data.settings.AutoBackup
 import net.smsdesk.domain.backup.Backup
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import net.smsdesk.work.AutoBackupWorker
 import net.smsdesk.work.FolderBackup
 import kotlinx.coroutines.runBlocking
@@ -32,7 +32,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 class F13AutoBackupTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private lateinit var dir: File
     private var savedMode = AutoBackup.OFF

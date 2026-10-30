@@ -10,7 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
 import net.smsdesk.data.db.ScheduledStatus
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 /** F10 (S23): send later. The alarm itself was fired by moving the clock; here the row, the bubble and the dialog. */
 @RunWith(AndroidJUnit4::class)
 class F10ScheduleTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

@@ -5,6 +5,8 @@
 
 package net.smsdesk.ui.theme
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -16,10 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -86,6 +91,11 @@ object AccentTokens {
     val apricot = Accent(Color(0xFFC2410C), Color(0xFFFCDCC9), Color(0xFFFDF0E8), Color(0xFFFEF5EF))
 }
 
+/**
+ * Colour roles. [dark] picks Material's dark scheme and light status-bar icons. [outlined] is Complete black: every
+ * surface is black and shapes show by a thin white line, so components that fill a surface draw [border] around it
+ * instead, and a selected state is a white fill with black text.
+ */
 @Immutable
 data class AppColors(
     val bg: Color, val bgEmpty: Color, val surface: Color, val surfaceComposer: Color,
@@ -94,6 +104,8 @@ data class AppColors(
     val accent: Color, val accentLink: Color, val accentSoft: Color, val onAccent: Color,
     val danger: Color, val success: Color, val warning: Color,
     val avatarText: Color, val avatars: List<Color>,
+    val dark: Boolean = false,
+    val outlined: Boolean = false,
 )
 
 val LightColors = AppColors(
@@ -105,6 +117,7 @@ val LightColors = AppColors(
     LightTokens.avatarText, LightTokens.avatars,
 )
 
+/** Dark teal (was "Midnight"): the brand teal on near-black. */
 val DarkColors = AppColors(
     DarkTokens.bg, DarkTokens.bgEmpty, DarkTokens.surface, DarkTokens.surfaceComposer,
     DarkTokens.surfaceTint, DarkTokens.surfaceBar, DarkTokens.border, DarkTokens.borderInput,
@@ -112,6 +125,49 @@ val DarkColors = AppColors(
     DarkTokens.accent, DarkTokens.accentLink, DarkTokens.accentSoft, DarkTokens.onAccent,
     DarkTokens.danger, DarkTokens.success, DarkTokens.warning,
     DarkTokens.avatarText, DarkTokens.avatars,
+    dark = true,
+)
+
+/** Graphite: soft dark greys with white text, the brand teal for the accent. Not OLED black. */
+val GraphiteColors = DarkColors.copy(
+    bg = Color(0xFF1E2124), bgEmpty = Color(0xFF1E2124), surface = Color(0xFF2A2E32), surfaceComposer = Color(0xFF2A2E32),
+    surfaceTint = Color(0xFF2E3337), surfaceBar = Color(0xFF26292D), border = Color(0xFF3D4349), borderInput = Color(0xFF9AA2A9),
+    text = Color(0xFFEDEFF1), textSecondary = Color(0xFFEDEFF1), textMuted = Color(0xFFB4BBC1), iconMuted = Color(0xFFB4BBC1),
+    accentSoft = Color(0xFF1F4446),
+    avatars = listOf(Color(0xFF45302A), Color(0xFF2C3A4A), Color(0xFF2B4038), Color(0xFF4A4129), Color(0xFF284343), Color(0xFF3D3149)),
+)
+
+/**
+ * Dark indigo: the 0.2 dark theme (Fluent greys on true black, indigo accent) brought back. The accent is a shade
+ * lighter than 0.2's #52699F (3.9:1 as text on black): #5B75AD passes 4.5:1 both as text on black and under white text.
+ */
+val IndigoColors = DarkColors.copy(
+    bg = Color(0xFF000000), bgEmpty = Color(0xFF000000), surface = Color(0xFF201F1E), surfaceComposer = Color(0xFF201F1E),
+    surfaceTint = Color(0xFF1B1B30), surfaceBar = Color(0xFF1B1B30), border = Color(0xFF3B3A39), borderInput = Color(0xFF8A8886),
+    text = Color(0xFFE1DFDD), textSecondary = Color(0xFFE1DFDD), textMuted = Color(0xFFA19F9D), iconMuted = Color(0xFFA19F9D),
+    accent = Color(0xFF5B75AD), accentLink = Color(0xFF80A0F0), accentSoft = Color(0xFF2B3A5E), onAccent = Color(0xFFFFFFFF),
+    danger = Color(0xFFF1707B), warning = Color(0xFFE0A35A), avatarText = Color(0xFFE1DFDD),
+    avatars = listOf(Color(0xFF36190F), Color(0xFF14233A), Color(0xFF1A1F3D), Color(0xFF12283A), Color(0xFF0F2F2F), Color(0xFF2A1F3A)),
+)
+
+/** Dark purple: a very dark violet ground with a lavender accent. */
+val PurpleColors = DarkColors.copy(
+    bg = Color(0xFF0E0914), bgEmpty = Color(0xFF0E0914), surface = Color(0xFF1B1325), surfaceComposer = Color(0xFF1B1325),
+    surfaceTint = Color(0xFF20162E), surfaceBar = Color(0xFF20162E), border = Color(0xFF342846), borderInput = Color(0xFF9C8FB0),
+    text = Color(0xFFEDE6F5), textSecondary = Color(0xFFEDE6F5), textMuted = Color(0xFFB3A6C4), iconMuted = Color(0xFFB3A6C4),
+    accent = Color(0xFFC39BEA), accentLink = Color(0xFFD2B3F0), accentSoft = Color(0xFF3A2557), onAccent = Color(0xFF1E0B33),
+    avatarText = Color(0xFFEDE6F5),
+    avatars = listOf(Color(0xFF3A1F2A), Color(0xFF231F45), Color(0xFF1F2E3A), Color(0xFF3A2A1F), Color(0xFF1F3A38), Color(0xFF34204A)),
+)
+
+/** Complete black: black everywhere, thin white outlines, white for the selected state with black on it. */
+val BlackColors = DarkColors.copy(
+    bg = Color(0xFF000000), bgEmpty = Color(0xFF000000), surface = Color(0xFF000000), surfaceComposer = Color(0xFF000000),
+    surfaceTint = Color(0xFF000000), surfaceBar = Color(0xFF000000), border = Color(0xFFFFFFFF), borderInput = Color(0xFFFFFFFF),
+    text = Color(0xFFFFFFFF), textSecondary = Color(0xFFFFFFFF), textMuted = Color(0xFFC7C7C7), iconMuted = Color(0xFFC7C7C7),
+    accent = Color(0xFFFFFFFF), accentLink = Color(0xFFFFFFFF), accentSoft = Color(0xFF333333), onAccent = Color(0xFF000000),
+    avatarText = Color(0xFFFFFFFF), avatars = List(6) { Color(0xFF000000) },
+    outlined = true,
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightColors }
@@ -152,20 +208,34 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
 )
 
-/**
- * Picks the colour set for a theme name: midnight is the dark set; plum, rose and apricot re-tint the light set.
- * "teal" (a 0.3 theme) is now the classic set, which is teal.
- */
-fun colorsFor(theme: String, systemDark: Boolean, useSystem: Boolean): AppColors {
-    if (useSystem) return if (systemDark) DarkColors else LightColors
+/** Every theme by its saved name. Light ones re-tint the light set; "teal" (a 0.3 theme) and unknown names are Teal. */
+fun colorsOf(theme: String): AppColors {
     val a = when (theme) {
         "plum" -> AccentTokens.plum
         "rose" -> AccentTokens.rose
         "apricot" -> AccentTokens.apricot
         "midnight" -> return DarkColors
+        "graphite" -> return GraphiteColors
+        "indigo" -> return IndigoColors
+        "purple" -> return PurpleColors
+        "black" -> return BlackColors
         else -> return LightColors
     }
     return LightColors.copy(accent = a.accent, accentLink = a.accent, accentSoft = a.accentSoft, surfaceTint = a.surfaceTint, surfaceBar = a.surfaceBar)
+}
+
+/**
+ * Picks the colour set: [theme] when the user chose one, or, following the system, [day] in light mode and [night] in
+ * dark mode. A day pick that is dark (or a night pick that is light) falls back to Teal / Dark teal.
+ */
+fun colorsFor(theme: String, systemDark: Boolean, useSystem: Boolean, day: String = "classic", night: String = "midnight"): AppColors {
+    if (!useSystem) return colorsOf(theme)
+    val picked = colorsOf(if (systemDark) night else day)
+    return when {
+        systemDark && !picked.dark -> DarkColors
+        !systemDark && picked.dark -> LightColors
+        else -> picked
+    }
 }
 
 @Composable
@@ -173,17 +243,26 @@ fun AppTheme(
     theme: String = "classic",
     useSystemTheme: Boolean = true,
     fontScale: Float = 1f,
+    dayTheme: String = "classic",
+    nightTheme: String = "midnight",
     content: @Composable () -> Unit,
 ) {
-    val colors = colorsFor(theme, isSystemInDarkTheme(), useSystemTheme)
-    val darkTheme = colors === DarkColors
+    val colors = colorsFor(theme, isSystemInDarkTheme(), useSystemTheme, dayTheme, nightTheme)
+    val darkTheme = colors.dark
     val scheme = if (darkTheme) darkColorScheme(
         primary = colors.accent, onPrimary = colors.onAccent, primaryContainer = colors.accentSoft,
         background = colors.bg, onBackground = colors.text,
         surface = colors.bg, onSurface = colors.text, surfaceVariant = colors.surface,
         onSurfaceVariant = colors.textMuted, outline = colors.border, outlineVariant = colors.border,
         error = colors.danger,
-    ) else lightColorScheme(
+    ).let { s ->
+        // Complete black: the date and time pickers and menus draw on black too, not Material's dark greys.
+        if (!colors.outlined) s else s.copy(
+            surfaceContainerLowest = colors.bg, surfaceContainerLow = colors.bg, surfaceContainer = colors.bg,
+            surfaceContainerHigh = colors.bg, surfaceContainerHighest = colors.bg, secondaryContainer = colors.accentSoft,
+            onSecondaryContainer = colors.text, tertiary = colors.accent, onTertiary = colors.onAccent,
+        )
+    } else lightColorScheme(
         primary = colors.accent, onPrimary = colors.onAccent, primaryContainer = colors.accentSoft,
         background = colors.bg, onBackground = colors.text,
         surface = colors.bg, onSurface = colors.text, surfaceVariant = colors.surface,
@@ -196,6 +275,17 @@ fun AppTheme(
         labelLarge = AppType.base, labelMedium = AppType.sm, labelSmall = AppType.xs,
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
+    // Status and navigation bar icons follow the app's theme, not the phone's: a dark theme on a light phone needs light icons.
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
     CompositionLocalProvider(
         LocalAppColors provides colors,
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale),
@@ -206,4 +296,34 @@ fun AppTheme(
 
 object AppTheme {
     val colors: AppColors @Composable get() = LocalAppColors.current
+}
+
+/** A white line along the bottom edge in Complete black: headers and bars that sit on black. */
+@Composable
+fun Modifier.bottomLineIfBlack(): Modifier {
+    val c = AppTheme.colors
+    if (!c.outlined) return this
+    return this.drawBehind { val y = size.height - 0.5f * density; drawLine(c.border, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = density) }
+}
+
+/** A white line along the top edge in Complete black: the bottom bars. */
+@Composable
+fun Modifier.topLineIfBlack(): Modifier {
+    val c = AppTheme.colors
+    if (!c.outlined) return this
+    return this.drawBehind { val y = 0.5f * density; drawLine(c.border, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = density) }
+}
+
+/** The white line round a menu or card in Complete black; none in the other themes. */
+@Composable
+fun blackOutline(width: Dp = Size.hairline): androidx.compose.foundation.BorderStroke? {
+    val c = AppTheme.colors
+    return if (c.outlined) androidx.compose.foundation.BorderStroke(width, c.border) else null
+}
+
+/** Complete black draws a thin white line where the other themes let a surface's colour show the shape. */
+@Composable
+fun Modifier.outlineIfBlack(shape: Shape, width: Dp = Size.hairline): Modifier {
+    val c = AppTheme.colors
+    return if (c.outlined) this.border(width, c.border, shape) else this
 }

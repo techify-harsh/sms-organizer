@@ -5,7 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 /** A11-H1: every clickable on every screen is labelled; chips are tabs. */
 @RunWith(AndroidJUnit4::class)
 class A11yScreensTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
 
     @Test
     fun everyScreenHasLabelledClickables() {

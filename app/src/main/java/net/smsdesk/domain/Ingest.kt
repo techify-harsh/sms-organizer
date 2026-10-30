@@ -16,6 +16,7 @@ import net.smsdesk.data.sms.SenderNormalizer
 import net.smsdesk.data.sms.SmsStore
 import net.smsdesk.domain.finance.Finance
 import net.smsdesk.domain.reminders.Reminders
+import androidx.room.withTransaction
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
@@ -55,6 +56,21 @@ class Ingest(
     }
 
     suspend fun ingest(sms: ProviderSms, rulesCache: List<SenderRule>? = null): Result? = lock.withLock { ingestLocked(sms, rulesCache) }
+
+    /**
+     * Many rows in one Room transaction, so the inbox's observers re-query once per batch instead of three times per
+     * message (18,000 restored SMS used to queue ~55,000 refreshes). The lock comes first: an arrival holding it never
+     * waits on this transaction while this waits on the lock.
+     */
+    suspend fun ingestAll(batch: List<ProviderSms>, rulesCache: List<SenderRule>? = null) {
+        if (batch.isEmpty()) return
+        lock.withLock {
+            db.withTransaction {
+                val rules = rulesCache ?: db.rules().all()
+                for (sms in batch) ingestLocked(sms, rules)
+            }
+        }
+    }
 
     private suspend fun ingestLocked(sms: ProviderSms, rulesCache: List<SenderRule>?): Result? {
         seedBuiltinRules()
@@ -150,10 +166,7 @@ class Ingest(
         // Once per rules version: every bank SMS already here is parsed again. Under the lock, so an arrival's row
         // written meanwhile is not wiped by the rebuild.
         lock.withLock { finance.reparseIfNeeded(all) }
-        for (sms in all) {
-            if (sms.id in known) continue
-            ingest(sms, rules)
-        }
+        all.filter { it.id !in known }.chunked(BATCH).forEach { ingestAll(it, rules) }
         val unread = store.unreadCountsByThread()
         val now = System.currentTimeMillis()
         val threadIds = all.map { it.threadId }.distinct()
@@ -217,6 +230,8 @@ class Ingest(
     companion object {
         private const val MIGRATIONS = "migrations"
         private const val FINANCE_BACKFILL = "sender_id_v3_done"
+        /** Rows per transaction: big enough to stop the refresh storm, small enough that an arrival waits well under a second. */
+        const val BATCH = 200
 
         fun isIncomingType(type: Int) = type == Sms.MESSAGE_TYPE_INBOX
     }

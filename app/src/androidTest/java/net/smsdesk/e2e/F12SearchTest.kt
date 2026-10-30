@@ -7,7 +7,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 /** F12: search by word, by number, and the empty states. */
 @RunWith(AndroidJUnit4::class)
 class F12SearchTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

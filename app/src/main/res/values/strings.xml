@@ -232,8 +232,16 @@
     <string name="settings_rules_sub">Auto-delete old codes, offers and blocked messages</string>
     <string name="settings_swipe">Swipe actions</string>
     <string name="settings_theme">Theme</string>
+    <string name="notif_sender_image">Sender</string>
+    <string name="sender_image_photo">Photo of %1$s</string>
+    <string name="sender_image_logo">SMS Desk</string>
+    <string name="sender_image_warning">Warning: check this sender</string>
+    <string name="settings_logo">Logo</string>
+    <string name="logo_teal">Teal</string>
+    <string name="logo_mono">Black and white</string>
+    <string name="logo_warning">Android changes the app\'s launcher entry. On some phones, Samsung among them, the icon disappears for a few seconds, and an icon you placed on the home screen may be removed: add it again from the app list. Your messages and settings are not touched.</string>
     <string name="settings_use_system_theme">Follow the system light or dark mode</string>
-    <string name="settings_use_system_theme_sub">Turn off to pick a theme of your own</string>
+    <string name="settings_use_system_theme_sub">Your light theme by day, your dark theme at night. Off: one theme all the time</string>
     <string name="settings_quick_replies">Show quick replies</string>
     <string name="settings_quick_replies_sub">One-tap replies in chats with people</string>
     <string name="settings_quick_replies_edit">Edit quick replies</string>
@@ -288,8 +296,17 @@
     <string name="swipe_delete">Delete</string>
 
     <string name="theme_title">Theme</string>
-    <string name="theme_classic">Classic</string>
-    <string name="theme_midnight">Midnight</string>
+    <string name="theme_classic">Teal</string>
+    <string name="theme_midnight">Dark teal</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_indigo">Dark indigo</string>
+    <string name="theme_purple">Dark purple</string>
+    <string name="theme_black">Black</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light_day">Light, by day</string>
+    <string name="theme_dark_night">Dark, at night</string>
+    <string name="theme_follow_note">The app follows your phone\'s light or dark mode: pick one of each.</string>
     <string name="theme_plum">Plum</string>
     <string name="theme_rose">Rose</string>
     <string name="theme_apricot">Apricot</string>
@@ -411,7 +428,11 @@
     <string name="backup_last_failed">Last attempt failed on %1$s. %2$s</string>
     <string name="backup_overdue">Auto backup is late: the last one is older than its schedule. Back up now to check the folder still works.</string>
     <string name="backup_now">Back up to the folder now</string>
-    <string name="restore_in_background">Restoring. You can skip; it carries on in the background.</string>
+    <string name="restore_in_background">You can skip: it carries on in the background, and your inbox fills as it goes.</string>
+    <string name="restore_reading">Reading the backup…</string>
+    <string name="restore_adding">Restoring messages: %1$s of %2$s</string>
+    <string name="restore_sorting">Sorting your messages into tabs…</string>
+    <string name="restore_finishing">Putting back pins, rules and settings…</string>
     <string name="channel_app">Backup and app status</string>
     <string name="channel_app_desc">Tells you when a backup could not run</string>
 

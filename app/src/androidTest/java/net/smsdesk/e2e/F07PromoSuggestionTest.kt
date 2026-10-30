@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.data.db.Category
 import net.smsdesk.data.db.CategorySource
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 /** F07 via the suggestion: a number that keeps sending offers gets a "Move to Offers" banner on its chat. */
 @RunWith(AndroidJUnit4::class)
 class F07PromoSuggestionTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

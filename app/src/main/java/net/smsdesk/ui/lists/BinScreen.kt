@@ -1,5 +1,7 @@
 package net.smsdesk.ui.lists
 
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -99,7 +101,7 @@ fun BinScreen(vm: BinViewModel, onBack: () -> Unit) {
     picked?.let { r ->
         AlertDialog(
             onDismissRequest = { picked = null },
-            containerColor = c.bg,
+            containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             title = { Text(r.displayName, style = AppType.md, color = c.text) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(r.body, style = AppType.base, color = c.text) } },
             confirmButton = { TextButton(onClick = { vm.restore(r.id); picked = null }) { Text(stringResource(R.string.action_restore), color = c.accent) } },

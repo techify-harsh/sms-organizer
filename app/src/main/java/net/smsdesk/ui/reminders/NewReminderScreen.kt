@@ -1,5 +1,8 @@
 package net.smsdesk.ui.reminders
 
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BottomSheetDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +96,7 @@ fun DateTimePickers(initial: Long?, onPicked: (Long) -> Unit, onDismiss: () -> U
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            containerColor = c.bg,
+            containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
@@ -186,7 +189,7 @@ fun NewReminderScreen(initialSmsId: Long?, initialFamily: String?, onBack: () ->
                 }
             } else {
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).background(c.surface, RoundedCornerShape(Space.md)).padding(Space.md)) {
+                    Column(Modifier.weight(1f).background(c.surface, RoundedCornerShape(Space.md)).outlineIfBlack(RoundedCornerShape(Space.md)).padding(Space.md)) {
                         Text(SenderNormalizer.normalize(a.address).family.let { SenderNormalizer.displayPhone(it) }, style = AppType.sm, color = c.textMuted)
                         Text(a.body, style = AppType.base, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
@@ -235,7 +238,7 @@ fun MessagePickerSheet(onDismiss: () -> Unit, onPick: (ProviderSms) -> Unit) {
     val c = AppTheme.colors
     var rows by remember { mutableStateOf<List<ProviderSms>?>(null) }
     LaunchedEffect(Unit) { rows = withContext(Dispatchers.IO) { Graph.store.all().filter { it.incoming }.sortedByDescending { it.date }.take(100) } }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bg) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.bg, modifier = Modifier.outlineIfBlack(BottomSheetDefaults.ExpandedShape)) {
         Text(stringResource(R.string.title_pick_message), style = AppType.lg, color = c.text, modifier = Modifier.padding(horizontal = Size.gutter, vertical = Space.sm))
         val list = rows
         when {

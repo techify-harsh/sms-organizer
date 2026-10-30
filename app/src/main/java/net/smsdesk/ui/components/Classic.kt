@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.smsdesk.data.db.Category
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.bottomLineIfBlack
+import net.smsdesk.ui.theme.topLineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -51,12 +53,15 @@ fun ClassicHomeHeader(
     actions: @Composable () -> Unit = {},
 ) {
     val c = AppTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.accent).statusBarsPadding()) {
+    // Complete black keeps the bar black with white text and a white underline, like everything else in it.
+    val bar = if (c.outlined) c.bg else c.accent
+    val onBar = if (c.outlined) c.text else c.onAccent
+    Column(Modifier.fillMaxWidth().background(bar).bottomLineIfBlack().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().height(56.dp).padding(start = Size.gutter, end = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = AppType.xl, color = c.onAccent, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(title, style = AppType.xl, color = onBar, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).semantics { heading() })
             actions()
         }
         Row(Modifier.fillMaxWidth()) {
@@ -70,11 +75,11 @@ fun ClassicHomeHeader(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        label, style = AppType.base, color = c.onAccent,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        label, style = AppType.base, color = onBar,
+                        fontWeight = if (isSelected) (if (c.outlined) FontWeight.Bold else FontWeight.Medium) else FontWeight.Normal,
                         modifier = Modifier.padding(vertical = Space.md),
                     )
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (isSelected) c.onAccent else c.accent))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (isSelected) onBar else bar))
                 }
             }
         }
@@ -85,7 +90,7 @@ fun ClassicHomeHeader(
 @Composable
 fun ClassicCategoryBar(items: List<ChipItem>, selected: String, onSelect: (String) -> Unit) {
     val c = AppTheme.colors
-    NavigationBar(containerColor = c.surfaceBar) {
+    NavigationBar(containerColor = c.surfaceBar, modifier = Modifier.topLineIfBlack()) {
         items.forEach { item ->
             NavigationBarItem(
                 selected = item.key == selected,
@@ -95,9 +100,10 @@ fun ClassicCategoryBar(items: List<ChipItem>, selected: String, onSelect: (Strin
                         Icon(categoryIcon(item.key), contentDescription = null)
                     }
                 },
-                label = { Text(item.label, style = AppType.sm) },
+                label = { Text(item.label, style = AppType.sm, fontWeight = if (c.outlined && item.key == selected) FontWeight.Bold else null) },
+                // Complete black: a white indicator with a black icon under the chosen category.
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = c.accent, selectedTextColor = c.accent, indicatorColor = c.surfaceTint,
+                    selectedIconColor = if (c.outlined) c.onAccent else c.accent, selectedTextColor = c.accent, indicatorColor = if (c.outlined) c.accent else c.surfaceTint,
                     unselectedIconColor = c.iconMuted, unselectedTextColor = c.textSecondary,
                 ),
             )

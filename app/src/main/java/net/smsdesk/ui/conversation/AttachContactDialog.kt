@@ -1,5 +1,7 @@
 package net.smsdesk.ui.conversation
 
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,7 +65,7 @@ fun AttachContactDialog(onPick: (card: String) -> Unit, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.bg,
+        containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
         title = { Text(stringResource(R.string.attach_title), style = AppType.lg, color = c.text) },
         text = {
             Column {

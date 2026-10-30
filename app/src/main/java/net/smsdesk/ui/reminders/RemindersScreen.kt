@@ -1,5 +1,6 @@
 package net.smsdesk.ui.reminders
 
+import net.smsdesk.ui.theme.blackOutline
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -91,7 +92,7 @@ private fun RemindersTabContent(vm: RemindersViewModel, onOpenThread: (String) -
     val menu: @Composable () -> Unit = {
         Box {
             HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.bg, border = blackOutline()) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.action_refresh_cards)) }, onClick = {
                     menuOpen = false
                     vm.refresh { n -> Toast.makeText(context, context.getString(R.string.reminders_refreshed, n), Toast.LENGTH_SHORT).show() }

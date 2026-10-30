@@ -1,5 +1,9 @@
 package net.smsdesk.ui.conversation
 
+import net.smsdesk.ui.components.SenderAvatar
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
+import net.smsdesk.ui.theme.blackOutline
 import androidx.compose.foundation.layout.isImeVisible
 import net.smsdesk.domain.Sims
 import androidx.compose.ui.platform.testTag
@@ -173,7 +177,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                 SubHeader(
                     title = ui.displayName,
                     onBack = onBack,
-                    leading = { Avatar(ui.displayName, ui.family) },
+                    leading = { SenderAvatar(ui.family, ui.displayName, ui.trust.level, ui.loaded) },
                     actions = {
                         if (ui.isPhone) {
                             HeaderIcon(Icons.Default.Call, stringResource(R.string.action_call)) {
@@ -182,7 +186,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
                         }
                         Box {
                             HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.bg, border = blackOutline()) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_move_to)) }, onClick = { menuOpen = false; moveSheet = true })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_why_here)) }, onClick = { menuOpen = false; whyHere = true })
                                 DropdownMenuItem(text = { Text(stringResource(if (ui.pinned) R.string.action_unpin else R.string.action_pin)) }, onClick = { menuOpen = false; vm.togglePin() })
@@ -304,7 +308,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
     selectingText?.let { body ->
         AlertDialog(
             onDismissRequest = { selectingText = null },
-            containerColor = c.bg,
+            containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             title = { Text(stringResource(R.string.action_select_text), style = AppType.md, color = c.text) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -332,7 +336,7 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit, focusSmsId
         val row = scheduled.firstOrNull { it.id == id }
         AlertDialog(
             onDismissRequest = { scheduledDialog = null },
-            containerColor = c.bg,
+            containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             text = { Text(row?.let { stringResource(R.string.scheduled_hint).format(TimeText.dateTime(it.sendAt)) } ?: "", color = c.text) },
             confirmButton = { TextButton(onClick = { vm.sendScheduledNow(id); scheduledDialog = null }) { Text(stringResource(R.string.action_send_now), color = c.accent) } },
             dismissButton = {

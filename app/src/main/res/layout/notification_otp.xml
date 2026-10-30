@@ -35,6 +35,16 @@
             android:textSize="@dimen/notif_meta_text" />
     </LinearLayout>
 
+    <!-- The sender's picture (SenderImage): photo or initial for a contact, the logo, or a warning for a flagged sender. -->
+    <ImageView
+        android:id="@+id/otp_avatar"
+        android:layout_width="@dimen/notif_avatar"
+        android:layout_height="@dimen/notif_avatar"
+        android:layout_marginStart="@dimen/notif_action_pad_h"
+        android:layout_marginEnd="@dimen/notif_action_pad_h"
+        android:contentDescription="@string/notif_sender_image"
+        android:scaleType="fitCenter" />
+
     <LinearLayout
         android:id="@+id/otp_copy"
         android:layout_width="wrap_content"

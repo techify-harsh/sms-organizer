@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 /** F10 with the contact picker (S22 RecipientField): search three letters, pick, chip, send. */
 @RunWith(AndroidJUnit4::class)
 class F10ContactPickerTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private val contacts = ArrayList<Long>()
 
@@ -78,7 +78,8 @@ object TestContacts {
     private val ui get() = InstrumentationRegistry.getInstrumentation().uiAutomation
     private val resolver get() = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
 
-    fun add(name: String, number: String): Long = asShell {
+    /** [photo]: JPEG or PNG bytes saved as the contact's photo. */
+    fun add(name: String, number: String, photo: ByteArray? = null): Long = asShell {
         val ops = arrayListOf(
             ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
                 .withValue(RawContacts.ACCOUNT_TYPE, null).withValue(RawContacts.ACCOUNT_NAME, null).build(),
@@ -88,6 +89,9 @@ object TestContacts {
                 .withValue(Data.MIMETYPE, Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER, number)
                 .withValue(Phone.TYPE, Phone.TYPE_MOBILE).build(),
         )
+        if (photo != null) ops += ContentProviderOperation.newInsert(Data.CONTENT_URI).withValueBackReference(Data.RAW_CONTACT_ID, 0)
+            .withValue(Data.MIMETYPE, ContactsContract.CommonDataKinds.Photo.CONTENT_ITEM_TYPE)
+            .withValue(ContactsContract.CommonDataKinds.Photo.PHOTO, photo).build()
         ContentUris.parseId(resolver.applyBatch(ContactsContract.AUTHORITY, ops)[0].uri!!)
     }
 

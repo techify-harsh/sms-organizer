@@ -1,5 +1,8 @@
 package net.smsdesk.ui.inbox
 
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
+import net.smsdesk.ui.theme.blackOutline
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -55,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import net.smsdesk.data.settings.SwipeAction
 import net.smsdesk.ui.settings.swipeLabel
+import net.smsdesk.ui.settings.RestoreProgressView
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
@@ -105,6 +109,10 @@ import net.smsdesk.ui.components.SelectionHeader
 import net.smsdesk.ui.reminders.RemindersTab
 import net.smsdesk.ui.reminders.RemindersViewModel
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.Space
+import net.smsdesk.ui.theme.topLineIfBlack
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import net.smsdesk.ui.theme.AppType
 
 @Composable
@@ -201,15 +209,16 @@ fun InboxScreen(
             if (!selecting && classic) {
                 if (bottomTab == 0) ClassicCategoryBar(chips, selected = category, onSelect = { vm.select(it) })
             } else if (!selecting) {
-                NavigationBar(containerColor = c.surfaceBar) {
+                NavigationBar(containerColor = c.surfaceBar, modifier = Modifier.topLineIfBlack()) {
                     listOf(R.string.title_messages, R.string.title_reminders, R.string.title_finance).forEachIndexed { i, label ->
                         NavigationBarItem(
                             selected = bottomTab == i,
                             onClick = { bottomTab = i },
                             icon = {},
-                            label = { Text(stringResource(label), style = AppType.base) },
+                            // Complete black: the chosen section is a white pill with bold black text, not only a colour.
+                            label = { BottomLabel(stringResource(label), bottomTab == i) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedTextColor = c.accent, unselectedTextColor = c.textSecondary,
+                                selectedTextColor = if (c.outlined) c.onAccent else c.accentLink, unselectedTextColor = c.textSecondary,
                                 indicatorColor = c.surfaceBar,
                             ),
                         )
@@ -242,7 +251,7 @@ fun InboxScreen(
                     HeaderIcon(Icons.Default.Delete, stringResource(R.string.action_delete)) { confirmDelete = true }
                     Box {
                         HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { selMenuOpen = true }
-                        DropdownMenu(expanded = selMenuOpen, onDismissRequest = { selMenuOpen = false }) {
+                        DropdownMenu(expanded = selMenuOpen, onDismissRequest = { selMenuOpen = false }, containerColor = c.bg, border = blackOutline()) {
                             val anyUnmuted = vm.selectedRows().any { !it.muted }
                             DropdownMenuItem(text = { Text(stringResource(if (anyUnmuted) R.string.action_mute else R.string.action_unmute)) }, onClick = { selMenuOpen = false; vm.muteSelected() })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_block)) }, onClick = { selMenuOpen = false; confirmBlock = true })
@@ -252,12 +261,12 @@ fun InboxScreen(
                     }
                 }
             } else {
-                val headerTint = if (classic) c.onAccent else null
+                val headerTint = if (classic && !c.outlined) c.onAccent else null
                 val headerActions: @Composable () -> Unit = {
                     HeaderIcon(Icons.Default.Search, stringResource(R.string.action_search), tint = headerTint, onClick = onOpenSearch)
                     Box {
                         HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more), tint = headerTint) { menuOpen = true }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.bg, border = blackOutline()) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.menu_unread_only)) },
                                 trailingIcon = { if (unreadOnly) Icon(Icons.Default.Check, contentDescription = "on", tint = c.accent) },
@@ -285,6 +294,10 @@ fun InboxScreen(
                     Banner(stringResource(R.string.banner_notifications_off), stringResource(R.string.action_fix), onAction = onOpenNotificationSettings)
                 } else if (missed != null) {
                     MissedAlertBanner(missed!!, onOpenPhoneGuide, onDismiss = vm::dismissMissedAlert)
+                }
+                // A restore still running (it may have been skipped past on the first-run screen): rows appear as it goes.
+                net.smsdesk.Graph.backup.progress.collectAsStateWithLifecycle().value?.takeIf { it.running }?.let {
+                    RestoreProgressView(it, Modifier.background(c.surfaceTint).padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 net.smsdesk.domain.Sims.numberFor(sims, simFilter)?.let { n ->
                     Banner(stringResource(R.string.sim_filter_on, n), stringResource(R.string.sim_show_all), onAction = { vm.simFilter.value = -1 })
@@ -459,7 +472,7 @@ fun ConfirmDialog(text: String, confirmLabel: String, onConfirm: () -> Unit, onD
     val c = AppTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.bg,
+        containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
         text = { Text(text, style = AppType.base, color = c.text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel, color = c.danger, style = AppType.base) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = c.accent, style = AppType.base) } },
@@ -599,7 +612,7 @@ private fun HoldSwipeRow(
                     if (armed || drag != 0f) { shadowElevation = 6.dp.toPx(); scaleY = 0.97f }
                 }
                 // Armed shows as a tinted, lifted row; still opaque, so nothing behind it shows through.
-                .background(if (armed) c.surfaceTint else c.bg),
+                .background(if (armed) (if (c.outlined) c.accentSoft else c.surfaceTint) else c.bg),
         ) { content() }
     }
 }
@@ -625,6 +638,17 @@ private fun swipeIcon(action: String): ImageVector = when (action) {
     SwipeAction.MARK_READ -> Icons.Default.MarkEmailRead
     SwipeAction.MARK_UNREAD -> Icons.Default.MarkEmailUnread
     else -> Icons.Default.DriveFileMove
+}
+
+/** A bottom-bar label; in Complete black the selected one sits in a white pill. */
+@Composable
+private fun BottomLabel(text: String, selected: Boolean) {
+    val c = AppTheme.colors
+    if (!c.outlined) { Text(text, style = AppType.base); return }
+    Text(
+        text, style = AppType.base, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        modifier = if (selected) Modifier.background(c.accent, RoundedCornerShape(50)).padding(horizontal = Space.lg, vertical = Space.xs) else Modifier.padding(vertical = Space.xs),
+    )
 }
 
 /** Fix #1: names the message that came in silently and the switch to blame, with a way to that switch. */

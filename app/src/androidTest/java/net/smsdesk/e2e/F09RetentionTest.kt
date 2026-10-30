@@ -6,7 +6,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import net.smsdesk.work.Retention
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 /** S09: auto-delete rules. */
 @RunWith(AndroidJUnit4::class)
 class F09RetentionTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

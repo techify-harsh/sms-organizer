@@ -11,7 +11,7 @@ import net.smsdesk.Graph
 import net.smsdesk.data.db.ReminderStatus
 import net.smsdesk.data.db.ReminderType
 import net.smsdesk.data.sms.SenderNormalizer
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 /** F11: a reminder typed in by hand. */
 @RunWith(AndroidJUnit4::class)
 class F11CustomReminderTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     private val made = ArrayList<Long>()
 

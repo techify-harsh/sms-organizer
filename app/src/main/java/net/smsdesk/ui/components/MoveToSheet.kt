@@ -1,5 +1,7 @@
 package net.smsdesk.ui.components
 
+import androidx.compose.material3.BottomSheetDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +56,7 @@ fun MoveToSheet(
     var chosen by remember { mutableStateOf(options.first()) }
     var moveFuture by remember { mutableStateOf(true) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.bg) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.bg, modifier = Modifier.outlineIfBlack(BottomSheetDefaults.ExpandedShape)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg).navigationBarsPadding()) {
             Text(
                 if (count == 1) stringResource(R.string.move_title_one) else stringResource(R.string.move_title).format(count),

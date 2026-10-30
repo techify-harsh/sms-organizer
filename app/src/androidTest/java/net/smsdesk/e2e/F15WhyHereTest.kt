@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.smsdesk.Graph
 import net.smsdesk.data.db.Category
 import net.smsdesk.data.db.CategorySource
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 /** S15m "Why is this message here?": the dialog explains categorySource and categoryReason in plain words. */
 @RunWith(AndroidJUnit4::class)
 class F15WhyHereTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
     // Letters only: a TRAI header is 3–6 letters, so "WHY1234" would read as a malformed ID (0.3).
     private val tag = (System.currentTimeMillis() / 1000 % 1_000).toString().padStart(3, '0').map { 'A' + (it - '0') }.joinToString("")

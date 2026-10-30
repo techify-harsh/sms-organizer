@@ -1,5 +1,8 @@
 package net.smsdesk.ui.conversation
 
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
+import net.smsdesk.ui.theme.blackOutline
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -81,7 +84,7 @@ fun QuickRepliesScreen(vm: QuickRepliesViewModel, onBack: () -> Unit) {
             SubHeader(stringResource(R.string.title_quick_replies_edit), onBack = onBack) {
                 androidx.compose.foundation.layout.Box {
                     HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.bg, border = blackOutline()) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.action_reset_defaults)) }, onClick = { menu = false; vm.reset() })
                     }
                 }
@@ -124,7 +127,7 @@ fun QuickRepliesScreen(vm: QuickRepliesViewModel, onBack: () -> Unit) {
     editing?.let { r ->
         var text by remember(r.id) { mutableStateOf(r.text) }
         AlertDialog(
-            onDismissRequest = { editing = null }, containerColor = c.bg,
+            onDismissRequest = { editing = null }, containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
             text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, textStyle = AppType.base.copy(color = c.text), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, cursorColor = c.accent, focusedTextColor = c.text, unfocusedTextColor = c.text)) },
             confirmButton = { TextButton(onClick = { vm.update(r.id, text); editing = null }) { Text(stringResource(R.string.action_save), color = c.accent) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.action_cancel), color = c.accent) } },

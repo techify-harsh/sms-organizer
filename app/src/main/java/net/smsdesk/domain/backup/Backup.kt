@@ -20,6 +20,13 @@ import net.smsdesk.domain.Classifier
 import net.smsdesk.domain.Ingest
 import net.smsdesk.domain.ScheduledSender
 import net.smsdesk.domain.reminders.Reminders
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -43,8 +50,22 @@ class Backup(
     private val reminders: Reminders,
     private val settings: Settings,
     private val scheduled: ScheduledSender,
+    /** The app's scope: a restore outlives the screen that started it. */
+    private val scope: CoroutineScope,
 ) {
     data class Summary(val messages: Int, val bytes: Long)
+
+    /**
+     * Where a restore is, for the first-run screen, Settings › Backup and the inbox banner. [done] of [total] counts the
+     * file's messages while they are added; the inbox fills as each batch lands.
+     */
+    data class RestoreProgress(val phase: Phase, val done: Int = 0, val total: Int = 0, val result: RestoreSummary? = null, val error: String? = null) {
+        enum class Phase { READING, ADDING, SORTING, FINISHING, DONE, FAILED }
+        val running: Boolean get() = phase != Phase.DONE && phase != Phase.FAILED
+    }
+
+    private val _progress = MutableStateFlow<RestoreProgress?>(null)
+    val progress: StateFlow<RestoreProgress?> = _progress
 
     /** The picked folder is gone or its permission was revoked: retrying will not help, the user has to pick it again. */
     class FolderUnavailable(message: String) : IllegalStateException(message)
@@ -163,8 +184,30 @@ class Backup(
         else -> if (DocumentsContract.isTreeUri(uri)) DocumentFile.fromTreeUri(context, uri) else null
     }
 
+    /**
+     * Starts a restore in the app's scope, so leaving the screen (or Skip on the first-run screen) never stops it halfway,
+     * with its rows in the provider and the pins, rules and settings not yet back. False when one is already running.
+     */
+    fun startRestore(uri: Uri): Boolean {
+        synchronized(this) {
+            if (_progress.value?.running == true) return false
+            _progress.value = RestoreProgress(RestoreProgress.Phase.READING)
+        }
+        scope.launch { runCatching { restoreFrom(uri) } } // the outcome lands in [progress]
+        return true
+    }
+
     /** Reads a backup file and writes what is missing into the provider and Room. Only while this app holds the SMS role. */
-    suspend fun restore(input: InputStream): RestoreSummary {
+    suspend fun restore(input: InputStream): RestoreSummary = try {
+        restoreFile(input)
+    } catch (e: Exception) {
+        android.util.Log.w("Backup", "restore failed", e)
+        _progress.value = RestoreProgress(RestoreProgress.Phase.FAILED, error = e.message ?: e.javaClass.simpleName)
+        throw e
+    }
+
+    private suspend fun restoreFile(input: InputStream): RestoreSummary {
+        _progress.value = RestoreProgress(RestoreProgress.Phase.READING)
         if (!SmsStore.isDefaultSmsApp(context)) error("not the SMS app")
         val text = input.bufferedReader().use { it.readText() }
         val root = JSONObject(text)
@@ -174,25 +217,42 @@ class Backup(
         val messages = root.optJSONArray("messages") ?: JSONArray()
         var added = 0; var skipped = 0
         var batch = ArrayList<ContentProviderOperation>()
-        suspend fun flush() {
-            if (batch.isEmpty()) return
-            context.contentResolver.applyBatch(Sms.CONTENT_URI.authority!!, batch)
-            batch = ArrayList()
+        val total = messages.length()
+        _progress.value = RestoreProgress(RestoreProgress.Phase.ADDING, 0, total)
+        // Each batch is read into Room as soon as the provider has it, so the inbox fills while the rest is added. The
+        // next batch goes into the provider while the last one is read in: the provider is the slow half (~25 SMS/s on
+        // an emulator, a row and a thread update at a time), so the reading in costs almost nothing extra.
+        coroutineScope {
+            var reading: Deferred<Unit>? = null
+            suspend fun flush(done: Int) {
+                if (batch.isEmpty()) return
+                val ids = context.contentResolver.applyBatch(Sms.CONTENT_URI.authority!!, batch).mapNotNull { r -> r.uri?.lastPathSegment?.toLongOrNull() }
+                batch = ArrayList()
+                reading?.await()
+                reading = async {
+                    ingest.ingestAll(store.byIds(ids).sortedBy { it.date })
+                    _progress.value = RestoreProgress(RestoreProgress.Phase.ADDING, done, total)
+                }
+            }
+            for (i in 0 until messages.length()) {
+                val m = messages.getJSONObject(i)
+                val address = m.optString("address"); val body = m.optString("body"); val date = m.optLong("date")
+                if (address.isBlank() || key(address, body, date) in existing) { skipped++; continue }
+                batch += ContentProviderOperation.newInsert(Sms.CONTENT_URI)
+                    .withValue(Sms.ADDRESS, address).withValue(Sms.BODY, body).withValue(Sms.DATE, date)
+                    .withValue(Sms.TYPE, m.optInt("type", Sms.MESSAGE_TYPE_INBOX)).withValue(Sms.READ, if (m.optBoolean("read", true)) 1 else 0).withValue(Sms.SEEN, 1)
+                    .apply { if (m.has("subId")) withValue(Sms.SUBSCRIPTION_ID, m.optInt("subId", -1)) }
+                    .build()
+                added++
+                if (batch.size >= Ingest.BATCH) flush(i + 1)
+            }
+            flush(total)
+            reading?.await()
         }
-        for (i in 0 until messages.length()) {
-            val m = messages.getJSONObject(i)
-            val address = m.optString("address"); val body = m.optString("body"); val date = m.optLong("date")
-            if (address.isBlank() || key(address, body, date) in existing) { skipped++; continue }
-            batch += ContentProviderOperation.newInsert(Sms.CONTENT_URI)
-                .withValue(Sms.ADDRESS, address).withValue(Sms.BODY, body).withValue(Sms.DATE, date)
-                .withValue(Sms.TYPE, m.optInt("type", Sms.MESSAGE_TYPE_INBOX)).withValue(Sms.READ, if (m.optBoolean("read", true)) 1 else 0).withValue(Sms.SEEN, 1)
-                .apply { if (m.has("subId")) withValue(Sms.SUBSCRIPTION_ID, m.optInt("subId", -1)) }
-                .build()
-            added++
-            if (batch.size >= 200) flush()
-        }
-        flush()
+        // Sorting: a last pass over the whole inbox (unread counts, anything the batches missed), then the user's own data.
+        _progress.value = RestoreProgress(RestoreProgress.Phase.SORTING, total, total)
         ingest.fullSync()
+        _progress.value = RestoreProgress(RestoreProgress.Phase.FINISHING, total, total)
         val threads = root.optJSONArray("threads") ?: JSONArray()
         val now = System.currentTimeMillis()
         // A version-1 backup (0.2) keyed chats by header: "HDFCBK" stands for every chat that header split into.
@@ -234,7 +294,7 @@ class Backup(
         }
         restoreV3(root, now)
         db.backups().insert(BackupRecord(location = "file", uri = null, messageCount = added, sizeBytes = text.length.toLong(), status = "restored", createdAt = now))
-        return RestoreSummary(added, skipped, threads.length())
+        return RestoreSummary(added, skipped, threads.length()).also { _progress.value = RestoreProgress(RestoreProgress.Phase.DONE, total, total, it) }
     }
 
     /** The version-3 parts. Each is optional, so older files skip them; each is safe to apply twice. */
@@ -292,7 +352,11 @@ class Backup(
     }
 
     suspend fun restoreFrom(uri: Uri): RestoreSummary {
-        val input = context.contentResolver.openInputStream(uri) ?: error("cannot open $uri")
+        val input = try { context.contentResolver.openInputStream(uri) } catch (e: Exception) { null }
+        if (input == null) {
+            _progress.value = RestoreProgress(RestoreProgress.Phase.FAILED, error = "cannot open $uri")
+            error("cannot open $uri")
+        }
         return restore(input)
     }
 

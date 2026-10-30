@@ -44,6 +44,7 @@ import net.smsdesk.ui.components.ChipItem
 import net.smsdesk.ui.components.EmptyState
 import net.smsdesk.ui.components.SubHeader
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -157,7 +158,7 @@ private fun DueBanner(a: FinanceLedger.Account, st: FinanceEvent, show: Boolean,
     val c = AppTheme.colors
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Size.gutter, vertical = Space.xs)
-            .background(c.surfaceTint, RoundedCornerShape(12.dp)).padding(Space.md).testTag("finance-due"),
+            .background(c.surfaceTint, RoundedCornerShape(12.dp)).outlineIfBlack(RoundedCornerShape(12.dp)).padding(Space.md).testTag("finance-due"),
     ) {
         Row {
             DueCell(stringResource(R.string.finance_total_due), FinanceText.money(st.totalDuePaise, show, hidden), Modifier.weight(1f))

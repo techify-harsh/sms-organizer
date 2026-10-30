@@ -9,7 +9,7 @@ import net.smsdesk.Graph
 import net.smsdesk.data.settings.Settings
 import net.smsdesk.notify.NotificationHealth
 import net.smsdesk.notify.Notifier
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 /** Fix #1: the inbox banner for a message that came in without an alert, and the phone guide. The arrival check itself runs over the radio in run.sh. */
 @RunWith(AndroidJUnit4::class)
 class F01HealthTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

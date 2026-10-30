@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Block
@@ -83,6 +84,9 @@ fun SettingsScreen(
     val c = AppTheme.colors
     val p by vm.prefs.collectAsStateWithLifecycle()
     var themeSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var logoDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val context = LocalContext.current
+    var logo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(net.smsdesk.ui.AppIcon.current(context)) }
     var groupDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Scaffold(containerColor = c.bg, topBar = { SubHeader(stringResource(R.string.title_settings), onBack = onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(c.bg).verticalScroll(rememberScrollState())) {
@@ -107,7 +111,11 @@ fun SettingsScreen(
             SettingsRow(stringResource(R.string.settings_blocked), null, Icons.Default.Block, onClick = onOpenBlocked)
             SettingsSection(stringResource(R.string.settings_section_look))
             SettingsToggleRow(stringResource(R.string.settings_use_system_theme), stringResource(R.string.settings_use_system_theme_sub), p.useSystemTheme) { on -> vm.io { Graph.settings.setUseSystemTheme(on) } }
-            SettingsRow(stringResource(R.string.settings_theme), null, Icons.Default.Palette, value = themeLabel(p.theme), enabled = !p.useSystemTheme, chevron = false) { themeSheet = true }
+            SettingsRow(
+                stringResource(R.string.settings_theme), null, Icons.Default.Palette, chevron = false,
+                value = if (p.useSystemTheme) "${themeLabel(p.dayTheme)} · ${themeLabel(p.nightTheme)}" else themeLabel(p.theme),
+            ) { themeSheet = true }
+            SettingsRow(stringResource(R.string.settings_logo), null, Icons.Default.Apps, value = logoLabel(logo), chevron = false) { logoDialog = true }
             SettingsToggleRow(stringResource(R.string.settings_classic), stringResource(R.string.settings_classic_sub), p.classicLayout) { on -> vm.io { Graph.settings.setClassicLayout(on) } }
             SettingsSection(stringResource(R.string.settings_section_app))
             SettingsRow(stringResource(R.string.settings_about), stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Icons.Default.Info, onClick = onOpenAbout)
@@ -124,7 +132,12 @@ fun SettingsScreen(
             onDismiss = { groupDialog = false },
         )
     }
-    if (themeSheet) ThemeSheet(current = p.theme, onApply = { vm.io { Graph.settings.setTheme(it) }; themeSheet = false }, onDismiss = { themeSheet = false })
+    if (logoDialog) LogoDialog(logo, onApply = { net.smsdesk.ui.AppIcon.set(context, it); logo = net.smsdesk.ui.AppIcon.current(context); logoDialog = false }, onDismiss = { logoDialog = false })
+    if (themeSheet) ThemeSheet(
+        p,
+        onApply = { theme, day, night -> vm.io { if (p.useSystemTheme) { Graph.settings.setDayTheme(day); Graph.settings.setNightTheme(night) } else Graph.settings.setTheme(theme) }; themeSheet = false },
+        onDismiss = { themeSheet = false },
+    )
 }
 
 class NotificationSettingsViewModel : ViewModel() {

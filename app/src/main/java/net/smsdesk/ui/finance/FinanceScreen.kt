@@ -1,5 +1,6 @@
 package net.smsdesk.ui.finance
 
+import net.smsdesk.ui.theme.blackOutline
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +66,8 @@ import net.smsdesk.ui.components.EmptyState
 import net.smsdesk.ui.components.HeaderIcon
 import net.smsdesk.ui.components.HomeHeader
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.topLineIfBlack
+import net.smsdesk.ui.theme.outlineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -132,7 +135,7 @@ fun FinanceTab(vm: FinanceViewModel, onOpenAccount: (String) -> Unit, onOpenSett
     val menu: @Composable () -> Unit = {
         Box {
             HeaderIcon(Icons.Default.MoreVert, stringResource(R.string.action_more)) { menuOpen = true }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.bg, border = blackOutline()) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.finance_refresh)) }, onClick = {
                     menuOpen = false
                     vm.refresh { Toast.makeText(context, R.string.finance_refreshed, Toast.LENGTH_SHORT).show() }
@@ -177,7 +180,7 @@ fun FinanceTab(vm: FinanceViewModel, onOpenAccount: (String) -> Unit, onOpenSett
         }
         // True for us: parsing happens on the phone, nothing leaves it.
         Row(
-            Modifier.fillMaxWidth().background(c.surfaceTint).padding(horizontal = Size.gutter, vertical = Space.sm),
+            Modifier.fillMaxWidth().background(c.surfaceTint).topLineIfBlack().padding(horizontal = Size.gutter, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = c.success, modifier = Modifier.size(Size.iconSm))
@@ -269,7 +272,7 @@ fun OldPill() {
     val c = AppTheme.colors
     Text(
         stringResource(R.string.finance_old), style = AppType.xs, color = c.textMuted,
-        modifier = Modifier.background(c.surface, RoundedCornerShape(50)).padding(horizontal = Space.sm),
+        modifier = Modifier.background(c.surface, RoundedCornerShape(50)).outlineIfBlack(RoundedCornerShape(50)).padding(horizontal = Space.sm),
     )
 }
 

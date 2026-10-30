@@ -1,5 +1,8 @@
 package net.smsdesk.ui.conversation
 
+import androidx.compose.material3.AlertDialogDefaults
+import net.smsdesk.ui.theme.outlineIfBlack
+import androidx.compose.ui.Modifier
 import net.smsdesk.domain.Classifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -19,7 +22,7 @@ fun WhyHereDialog(category: String, source: String, reason: String?, onMove: () 
     val c = AppTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = c.bg,
+        containerColor = c.bg, modifier = Modifier.outlineIfBlack(AlertDialogDefaults.shape),
         title = { Text(stringResource(R.string.why_title).format(categoryName(category)), style = AppType.lg, color = c.text) },
         text = { Text(explanation(category, source, reason), style = AppType.base, color = c.text) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_got_it), color = c.accent, style = AppType.base) } },

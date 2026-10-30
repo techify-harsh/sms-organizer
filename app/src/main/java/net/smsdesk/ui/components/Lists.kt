@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.BorderStroke
 import net.smsdesk.R
 import net.smsdesk.ui.theme.AppTheme
+import net.smsdesk.ui.theme.bottomLineIfBlack
 import net.smsdesk.ui.theme.AppType
 import net.smsdesk.ui.theme.Size
 import net.smsdesk.ui.theme.Space
@@ -110,7 +111,7 @@ fun SelectableThreadRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) c.surfaceTint else Color.Transparent)
+            .background(if (selected) (if (c.outlined) c.accentSoft else c.surfaceTint) else Color.Transparent)
             .then(if (handleTouches) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -187,7 +188,7 @@ fun MessageHitRow(name: String, family: String, body: String, stamp: String, out
 fun SelectionHeader(count: Int, onClose: () -> Unit, actions: @Composable () -> Unit) {
     val c = AppTheme.colors
     Row(
-        Modifier.fillMaxWidth().background(c.surfaceTint).statusBarsPadding().height(56.dp),
+        Modifier.fillMaxWidth().background(c.surfaceTint).bottomLineIfBlack().statusBarsPadding().height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose, modifier = Modifier.size(Size.touch)) {
@@ -207,7 +208,7 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, actions: @Composable () -> 
 @Composable
 fun SettingsSection(title: String) {
     Text(
-        title, style = AppType.sm, color = AppTheme.colors.accent, fontWeight = FontWeight.Medium,
+        title, style = AppType.sm, color = AppTheme.colors.accentLink, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(start = Size.gutter, end = Size.gutter, top = Space.xl, bottom = Space.xs).semantics { heading() },
     )
 }

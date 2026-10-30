@@ -8,7 +8,7 @@ import net.smsdesk.Graph
 import net.smsdesk.data.db.DeliveryStatus
 import net.smsdesk.data.sms.SenderNormalizer
 import net.smsdesk.receivers.SmsDeliveredReceiver
-import net.smsdesk.ui.MainActivity
+import net.smsdesk.ui.HomeActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class F10DeliveryTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rule = createAndroidComposeRule<HomeActivity>()
     private lateinit var h: Harness
 
     @Before fun setUp() { h = Harness(rule) }

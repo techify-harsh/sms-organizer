@@ -25,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import net.smsdesk.Graph
+import net.smsdesk.R
 import net.smsdesk.data.sms.SenderNormalizer
 import net.smsdesk.data.sms.SmsStore
 import net.smsdesk.ui.compose.ComposeScreen
@@ -67,7 +68,7 @@ sealed class NavRequest {
     data object Backup : NavRequest()
 }
 
-class MainActivity : ComponentActivity() {
+class HomeActivity : ComponentActivity() {
 
     private var appState by mutableStateOf(AppState())
     private var navRequest by mutableStateOf<NavRequest?>(null)
@@ -86,7 +87,8 @@ class MainActivity : ComponentActivity() {
             val loaded by Graph.settings.prefs.collectAsState(initial = null)
             val prefs = loaded ?: net.smsdesk.data.settings.Settings.Prefs()
             val scale = when (prefs.fontSize) { FontSize.SMALL -> 0.9f; FontSize.LARGE -> 1.15f; else -> 1f }
-            AppTheme(theme = prefs.theme, useSystemTheme = prefs.useSystemTheme, fontScale = scale) { AppNav(loaded?.firstRunDone) }
+            AppTheme(theme = prefs.theme, useSystemTheme = prefs.useSystemTheme, fontScale = scale, dayTheme = prefs.dayTheme, nightTheme = prefs.nightTheme) { AppNav(loaded?.firstRunDone) }
+            RestoreOutcome()
         }
     }
 
@@ -116,12 +118,12 @@ class MainActivity : ComponentActivity() {
                 add(Manifest.permission.READ_CONTACTS)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
                 // Fix #6: only dual-SIM phones are asked; Android words this permission as "phone calls".
-                if (net.smsdesk.domain.Sims.dualSlots(this@MainActivity)) add(Manifest.permission.READ_PHONE_STATE)
+                if (net.smsdesk.domain.Sims.dualSlots(this@HomeActivity)) add(Manifest.permission.READ_PHONE_STATE)
             }.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
             if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
             Graph.scope.launch { Graph.ingest.fullSync() }
         }
-        Graph.scope.launch { NotificationHealth.recheck(this@MainActivity, Graph.settings) }
+        Graph.scope.launch { NotificationHealth.recheck(this@HomeActivity, Graph.settings) }
     }
 
     fun requestDefaultRole() {
@@ -154,6 +156,21 @@ class MainActivity : ComponentActivity() {
                 val body = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                 navRequest = NavRequest.Compose(to, body)
             }
+        }
+    }
+
+    /** Says how a restore ended, on whatever screen is showing: it runs in the app's scope and may outlive its screen. */
+    @Composable
+    private fun RestoreOutcome() {
+        val progress by Graph.backup.progress.collectAsState()
+        var wasRunning by androidx.compose.runtime.remember { mutableStateOf(false) }
+        LaunchedEffect(progress) {
+            val p = progress ?: return@LaunchedEffect
+            if (p.running) { wasRunning = true; return@LaunchedEffect }
+            if (!wasRunning) return@LaunchedEffect
+            wasRunning = false
+            val text = p.result?.let { getString(R.string.restore_done, it.added, it.skipped) } ?: getString(R.string.restore_failed, p.error)
+            android.widget.Toast.makeText(this@HomeActivity, text, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -245,7 +262,7 @@ class MainActivity : ComponentActivity() {
             composable("settings/general") { val pvm: PrefsViewModel = viewModel(); GeneralSettingsScreen(pvm, onBack = { nav.popBackStack() }) }
             composable("settings/rules") { val pvm: PrefsViewModel = viewModel(); MessageRulesScreen(pvm, onBack = { nav.popBackStack() }) }
             composable("settings/swipe") { val pvm: PrefsViewModel = viewModel(); SwipeSettingsScreen(pvm, onBack = { nav.popBackStack() }) }
-            composable("settings/backup") { val pvm: PrefsViewModel = viewModel(); BackupScreen(pvm, onBack = { nav.popBackStack() }) }
+            composable("settings/backup") { val pvm: PrefsViewModel = viewModel(); BackupScreen(pvm, onBack = { nav.popBackStack() }, onRestored = { nav.popBackStack("inbox?tab={tab}", inclusive = false) }) }
             composable("settings/quick-replies") { val qvm: QuickRepliesViewModel = viewModel(); QuickRepliesScreen(qvm, onBack = { nav.popBackStack() }) }
             composable(
                 "reminders/new?smsId={smsId}&family={family}",
